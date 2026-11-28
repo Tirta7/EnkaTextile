@@ -143,7 +143,7 @@ router.post("/activate", async (req: Request, res: Response): Promise<void> => {
     }
 
     const mId = await getMachineId();
-    const product = process.env.VOCML_PRODUCT || "pos";
+    const product = process.env.VOCML_PRODUCT || "enkatextile";
 
     // Verifikasi key secara offline menggunakan SDK
     const verifyResult = verifyLicenseKey(licenseKey, mId, product, publicKeyPem);
@@ -201,13 +201,23 @@ router.get("/status", async (req: Request, res: Response): Promise<void> => {
     const mId = await getMachineId();
     const serverUrl = process.env.VOCML_SERVER_URL || "https://vocml.vocpos.id";
     const publicKeyPem = process.env.VOCML_PUBLIC_KEY || "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEADenKScMcRxd/GFPnwHLg026Y3mKWNmtyUR1KPQgLTFI=\n-----END PUBLIC KEY-----\n";
-    const product = process.env.VOCML_PRODUCT || "pos";
+    const product = process.env.VOCML_PRODUCT || "enkatextile";
     const cacheFile = path.resolve(process.cwd(), "license-cache.json");
 
     if (!publicKeyPem) {
       res.status(500).json({ error: "Kunci Publik VOCML belum diatur di sistem." });
       return;
     }
+
+    let storeName = "Enka Textile";
+    try {
+      const storeSetting = await db.select().from(settingsTable).where(eq(settingsTable.key, "store_name")).limit(1);
+      if (storeSetting.length > 0 && storeSetting[0].value) storeName = storeSetting[0].value;
+      else {
+        const appSetting = await db.select().from(settingsTable).where(eq(settingsTable.key, "app_name")).limit(1);
+        if (appSetting.length > 0 && appSetting[0].value) storeName = appSetting[0].value;
+      }
+    } catch (_) {}
 
     // Gunakan SDK untuk cek lisensi (online/offline cache otomatis)
     const lic = await checkLicense({
@@ -216,6 +226,7 @@ router.get("/status", async (req: Request, res: Response): Promise<void> => {
       machineId: mId,
       publicKeyPem,
       cacheFile,
+      storeName,
       timeoutMs: 5000
     });
 
@@ -235,13 +246,22 @@ router.get("/status", async (req: Request, res: Response): Promise<void> => {
     if (finalStatus === "pending") finalStatus = "not_activated";
     if (finalStatus === "offline" && !lic.allowed) finalStatus = "not_activated";
 
+    const rawData = (lic as any).raw || {};
+
     const result = {
       status: lic.allowed ? "active" : (finalStatus || "not_activated"),
+      allowed: lic.allowed,
       isValid: lic.allowed,
       expiresAt: lic.expiresAt || null,
       daysLeft: isLocked ? 0 : Math.max(0, daysLeft),
-      storeName: "", // Bisa di-query dari db jika perlu
+      remainingDays: rawData.remaining_days ?? (isLocked ? 0 : Math.max(0, daysLeft)),
+      storeName: storeName,
+      machineId: mId,
+      product,
       reason: lic.reason || null,
+      trial: rawData.trial || { enabled: false, quota: 0, used: 0, remaining: 0, is_trial: false },
+      billing: rawData.billing || null,
+      uniqueCode: rawData.unique_code || null,
     };
     
     // Update DB untuk keperluan info lokalan
@@ -253,15 +273,15 @@ router.get("/status", async (req: Request, res: Response): Promise<void> => {
         daysLeft: isLocked ? -999 : Math.max(0, daysLeft),
         cachedAt: new Date(),
         licenseKey: lic.licenseKey || existing[0].licenseKey,
+        storeName: storeName,
       }).where(eq(licenseCacheTable.id, existing[0].id));
-      result.storeName = existing[0].storeName || "";
     } else {
       await db.insert(licenseCacheTable).values({
         licenseKey: lic.licenseKey || "",
         isValid: lic.allowed,
         expiresAt: expDate,
         daysLeft: isLocked ? -999 : Math.max(0, daysLeft),
-        storeName: "",
+        storeName: storeName,
       });
     }
     
@@ -269,6 +289,39 @@ router.get("/status", async (req: Request, res: Response): Promise<void> => {
   } catch (error) {
     console.error("Failed to check license status", error);
     res.status(500).json({ error: "Terjadi kesalahan internal" });
+  }
+});
+
+router.post("/voucher/claim", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { code } = req.body;
+    if (!code) {
+      res.status(400).json({ error: "Kode voucher wajib diisi" });
+      return;
+    }
+    const mId = await getMachineId();
+    const serverUrl = process.env.VOCML_SERVER_URL || "https://vocml.vocpos.id";
+    const product = process.env.VOCML_PRODUCT || "enkatextile";
+
+    const response = await fetch(`${serverUrl}/api/v1/voucher/claim`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        machine_id: mId,
+        product,
+        code: String(code).trim(),
+      }),
+    });
+
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      res.status(response.status).json({ error: data.message || data.error || "Gagal mengklaim voucher" });
+      return;
+    }
+
+    res.json(data);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || "Gagal menghubungi server lisensi" });
   }
 });
 

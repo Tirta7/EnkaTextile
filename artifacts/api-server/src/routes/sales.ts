@@ -6,6 +6,8 @@ import { CreateSaleBody } from "@workspace/api-zod";
 import { broadcastRefresh } from "../lib/websocket";
 import { pushService } from "../lib/push";
 import * as XLSX from "xlsx";
+import { consumeQuota } from "../lib/vocml-client.js";
+import { getMachineId } from "./license.js";
 
 const router = Router();
 
@@ -655,6 +657,30 @@ router.post("/sales", async (req, res): Promise<void> => {
 
     const { customerId, paymentType, dueDate, notes, items, dpAmount } = parsed.data;
     const isDraft = (req.body as any).isDraft === true;
+
+    // ── VOC ML: Konsumsi Kuota Transaksi Resmi (Simpan & Bayar) ──
+    if (!isDraft) {
+      const mId = await getMachineId();
+      const serverUrl = process.env.VOCML_SERVER_URL || "https://vocml.vocpos.id";
+      const product = process.env.VOCML_PRODUCT || "enkatextile";
+
+      const licenseCheck = await consumeQuota({
+        serverUrl,
+        product,
+        machineId: mId,
+        count: 1,
+      });
+
+      if (!licenseCheck.allowed) {
+        res.status(403).json({
+          success: false,
+          isLocked: true,
+          message: licenseCheck.reason || "Kuota transaksi nota kain habis atau lisensi kedaluwarsa. Silakan lakukan pembayaran via QRIS.",
+          quotaRemaining: licenseCheck.remaining ?? 0,
+        });
+        return;
+      }
+    }
 
     const totalAmount = items.reduce((sum, i) => sum + (i.subtotal ?? 0), 0);
 

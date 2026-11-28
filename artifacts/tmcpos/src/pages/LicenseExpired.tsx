@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { AlertTriangle, Key, Loader2, RefreshCw } from "lucide-react";
 
 export default function LicenseExpired() {
-  const { activateLicense, expiresAt } = useLicense();
+  const { activateLicense, expiresAt, openBillingModal } = useLicense();
   const [licenseKey, setLicenseKey] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
@@ -59,7 +59,22 @@ export default function LicenseExpired() {
           </div>
 
           {/* Form Input Key */}
-          <form onSubmit={handleActivate} className="px-8 pb-8 space-y-4">
+          <div className="px-8 pb-8 space-y-4">
+            <Button
+              type="button"
+              onClick={openBillingModal}
+              className="w-full h-12 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-base rounded-xl transition-all shadow-lg shadow-emerald-900/40 flex items-center justify-center gap-2"
+            >
+              ⚡ Perpanjang Otomatis via QRIS
+            </Button>
+
+            <div className="flex items-center my-2">
+              <div className="flex-1 border-t border-white/10" />
+              <span className="px-3 text-[11px] text-white/40 uppercase font-semibold">Atau Masukkan Key Manual</span>
+              <div className="flex-1 border-t border-white/10" />
+            </div>
+
+            <form onSubmit={handleActivate} className="space-y-4">
             <div className="space-y-2">
               <label className="block text-xs font-semibold text-white/60 uppercase tracking-widest">
                 License Key Baru
@@ -118,12 +133,13 @@ export default function LicenseExpired() {
             {/* WA contact */}
             <button
               type="button"
-              onClick={() => window.open("https://wa.me/6281234567890", "_blank")}
+              onClick={() => window.open("https://wa.me/628999964538", "_blank")}
               className="w-full text-xs text-white/30 hover:text-white/50 transition-colors py-1"
             >
               Belum punya key? Hubungi Admin via WhatsApp →
             </button>
           </form>
+        </div>
         </div>
       </div>
     </div>

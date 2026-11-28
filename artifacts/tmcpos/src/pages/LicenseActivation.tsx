@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Key, AlertCircle, Loader2 } from "lucide-react";
 
 export default function LicenseActivation() {
-  const { activateLicense } = useLicense();
+  const { activateLicense, openBillingModal } = useLicense();
   const [licenseKey, setLicenseKey] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
@@ -29,13 +29,10 @@ export default function LicenseActivation() {
     setIsLoading(true);
     
     const result = await activateLicense(licenseKey);
-    
+    setIsLoading(false);
+
     if (!result.ok) {
       setError(result.error || "Gagal mengaktifkan lisensi");
-      setIsLoading(false);
-    } else {
-      // Refresh browser agar LicenseGate mendapatkan status terbaru
-      window.location.reload();
     }
   };
 
@@ -85,7 +82,7 @@ export default function LicenseActivation() {
             )}
           </CardContent>
           
-          <CardFooter className="pb-8">
+          <CardFooter className="pb-8 flex flex-col gap-3">
             <Button 
               type="submit" 
               className="w-full bg-violet-600 hover:bg-violet-700 text-white h-12"
@@ -97,8 +94,22 @@ export default function LicenseActivation() {
                   Memverifikasi...
                 </>
               ) : (
-                "Aktifkan Aplikasi"
+                "Aktifkan via License Key"
               )}
+            </Button>
+
+            <div className="flex items-center w-full my-1">
+              <div className="flex-1 border-t border-white/10" />
+              <span className="px-3 text-[10px] text-white/40 uppercase">Atau</span>
+              <div className="flex-1 border-t border-white/10" />
+            </div>
+
+            <Button
+              type="button"
+              onClick={openBillingModal}
+              className="w-full bg-emerald-600 hover:bg-emerald-500 text-white h-11 text-sm font-bold shadow-lg shadow-emerald-900/40"
+            >
+              ⚡ Beli Paket & Buka Otomatis via QRIS
             </Button>
           </CardFooter>
         </form>

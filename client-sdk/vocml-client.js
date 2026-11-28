@@ -20,7 +20,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 
 const B32 = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const PRODUCT_CODES = { billiard: 1, pos: 2 };
+const PRODUCT_CODES = { billiard: 1, pos: 2, messagerahasia: 3, konveksi: 4, erp: 5, enkatextile: 6 };
 
 function b32decode(str) {
   let bits = 0, value = 0;
@@ -84,7 +84,7 @@ function writeCache(file, data) {
   try { fs.writeFileSync(file, JSON.stringify(data)); } catch { /* abaikan */ }
 }
 
-const ALLOWED = new Set(['active', 'expiring']);
+const ALLOWED = new Set(['active', 'expiring', 'trial']);
 
 export async function checkLicense({ serverUrl, product, machineId, publicKeyPem, cacheFile, apiKey = '', storeName = '', appVersion = '', timeoutMs = 8000 }) {
   const base = serverUrl.replace(/\/$/, '');
@@ -126,4 +126,99 @@ export async function checkLicense({ serverUrl, product, machineId, publicKeyPem
     }
     return result(false, 'offline', { reason: 'Tidak terhubung ke server lisensi dan masa toleransi offline habis', offline: true });
   }
+}
+
+/**
+ * Konsumsi 1 kuota transaksi / sesi rental meja ke server VOC ML.
+ * Panggil fungsi ini di Backend controller/handler saat transaksi/sesi resmi dimulai.
+ *
+ * @param {Object} opts
+ * @param {string} opts.serverUrl URL server VOC ML (mis. https://vocml.vocpos.id)
+ * @param {string} opts.product Kode produk ('billiard', 'pos', 'konveksi', 'enkatextile', dll)
+ * @param {string} opts.machineId Machine ID perangkat klien
+ * @param {number} [opts.count=1] Jumlah kuota yang dikonsumsi (default: 1)
+ * @param {string} [opts.apiKey=''] X-VOCML-Key opsional
+ * @param {number} [opts.timeoutMs=5000] Timeout request
+ * @returns {Promise<{allowed: boolean, remaining: number, used: number, quota: number, reason?: string}>}
+ */
+export async function consumeQuota({ serverUrl, product, machineId, count = 1, apiKey = '', timeoutMs = 5000 }) {
+  const base = serverUrl.replace(/\/$/, '');
+  const headers = { 'Content-Type': 'application/json', ...(apiKey ? { 'X-VOCML-Key': apiKey } : {}) };
+  try {
+    const res = await fetch(`${base}/api/v1/trial/consume`, {
+      method: 'POST',
+      headers,
+      signal: AbortSignal.timeout(timeoutMs),
+      body: JSON.stringify({ machine_id: machineId, product, count }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { allowed: false, remaining: 0, reason: body.error || body.message || 'Kuota habis' };
+    }
+    return {
+      allowed: body.allowed !== false,
+      remaining: body.trial?.remaining ?? 0,
+      used: body.trial?.used ?? 0,
+      quota: body.trial?.quota ?? 0,
+    };
+  } catch (err) {
+    return { allowed: false, remaining: 0, reason: `Gagal menghubungi server lisensi: ${err.message}` };
+  }
+}
+
+/**
+ * Dengarkan perubahan lisensi real-time (SSE /api/v1/stream) agar aplikasi langsung tahu
+ * saat pembayaran QRIS berhasil (event 'renew') atau lisensi dikunci/dibuka ('lock'/'unlock').
+ * Mengembalikan fungsi stop() untuk memutus koneksi.
+ */
+export function subscribeLicenseStream({ serverUrl, product, machineId, apiKey = '', onEvent, onError, reconnectMs = 5000 }) {
+  const base = serverUrl.replace(/\/$/, '');
+  const qs = new URLSearchParams({ machine_id: machineId, product });
+  const headers = { Accept: 'text/event-stream', ...(apiKey ? { 'X-VOCML-Key': apiKey } : {}) };
+  let stopped = false;
+  let controller = null;
+  let timer = null;
+
+  async function connect() {
+    if (stopped) return;
+    controller = new AbortController();
+    try {
+      const res = await fetch(`${base}/api/v1/stream?${qs}`, { headers, signal: controller.signal });
+      if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = '';
+      while (!stopped) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        const blocks = buf.split('\n\n');
+        buf = blocks.pop() || '';
+        for (const block of blocks) {
+          if (!block.trim() || block.startsWith(':')) continue;
+          let eventName = 'message';
+          let dataStr = '';
+          for (const line of block.split('\n')) {
+            if (line.startsWith('event:')) eventName = line.slice(6).trim();
+            else if (line.startsWith('data:')) dataStr += line.slice(5).trim();
+          }
+          let data = dataStr;
+          try { data = JSON.parse(dataStr); } catch {}
+          onEvent?.({ event: eventName, data });
+        }
+      }
+    } catch (err) {
+      if (!stopped) onError?.(err);
+    }
+    if (!stopped) {
+      timer = setTimeout(connect, reconnectMs);
+    }
+  }
+
+  connect();
+  return () => {
+    stopped = true;
+    clearTimeout(timer);
+    controller?.abort();
+  };
 }

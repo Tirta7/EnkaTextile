@@ -15,6 +15,7 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Plus, Trash2, Search, ShoppingCart, PlusCircle, Printer, CheckCircle2, Clock, XCircle, AlertCircle, Receipt as ReceiptIcon, User as UserIcon, ChevronDown, CreditCard, Pencil, Ban, DollarSign, Download, Upload, FileSpreadsheet, X as XIcon } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useLicense } from "@/hooks/useLicense";
 import { formatRupiah, formatDate } from "@/lib/utils";
 import { DateRangeFilter, filterByDateRange } from "@/components/DateRangeFilter";
 import { InvoicePreviewModal, InvoicePreviewData } from "@/components/InvoicePreviewModal";
@@ -462,6 +463,7 @@ export default function Penjualan() {
   const { data: paymentMethods = [] } = useListPaymentMethods({ query: { queryKey: getListPaymentMethodsQueryKey() } });
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const { openBillingModal } = useLicense();
 
   const createMutation = useCreateSale({
     mutation: {
@@ -470,6 +472,25 @@ export default function Penjualan() {
         setIsOpen(false);
         resetForm();
         toast({ title: editingSaleId ? "Penjualan berhasil diperbarui" : "Penjualan berhasil dicatat" });
+      },
+      onError: (err: any) => {
+        const errorData = err?.response?.data;
+        const msg = errorData?.message || errorData?.error || err?.message || "Gagal menyimpan penjualan";
+        const isQuotaLocked = err?.response?.status === 403 || errorData?.isLocked;
+        if (isQuotaLocked) {
+          toast({
+            title: "⚠️ Kuota Transaksi Nota Habis",
+            description: msg || "Kuota transaksi nota kain habis atau lisensi kedaluwarsa. Silakan lakukan pembayaran via QRIS.",
+            variant: "destructive",
+          });
+          openBillingModal();
+        } else {
+          toast({
+            title: "Gagal menyimpan transaksi",
+            description: msg,
+            variant: "destructive",
+          });
+        }
       }
     }
   });

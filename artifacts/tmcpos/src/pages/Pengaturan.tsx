@@ -590,7 +590,11 @@ export default function Pengaturan() {
               Status dan masa berlaku lisensi aplikasi Anda
             </p>
           </div>
-          {licenseInfo.status === "active" ? (
+          {licenseInfo.isQuotaMode || licenseInfo.trial?.enabled ? (
+             <Badge className="bg-violet-100 text-violet-700 hover:bg-violet-200">
+               {licenseInfo.trial?.is_trial ? "Trial Kuota Aktif" : "Lisensi Kuota Nota Aktif"}
+             </Badge>
+          ) : licenseInfo.status === "active" ? (
              <Badge className="bg-green-100 text-green-700 hover:bg-green-200">Aktif</Badge>
           ) : licenseInfo.status === "offline_cached" ? (
              <Badge className="bg-yellow-100 text-yellow-700 hover:bg-yellow-200">Mode Offline</Badge>
@@ -603,36 +607,108 @@ export default function Pengaturan() {
              <Label className="text-slate-500 text-xs uppercase tracking-wider mb-1 block">Status</Label>
              <p className="font-semibold text-slate-800">{licenseInfo.isValid ? "Berlaku" : "Kedaluwarsa"}</p>
           </div>
-          <div>
-             <Label className="text-slate-500 text-xs uppercase tracking-wider mb-1 block">Sisa Hari</Label>
-             <p className={`font-semibold ${licenseInfo.daysLeft <= 7 && licenseInfo.daysLeft > 0 ? 'text-orange-600' : 'text-slate-800'}`}>
-               {licenseInfo.daysLeft} Hari
-             </p>
-          </div>
-          <div>
-             <Label className="text-slate-500 text-xs uppercase tracking-wider mb-1 block">Masa Berlaku</Label>
-             <p className="font-semibold text-slate-800">
-               {licenseInfo.expiresAt ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'long' }).format(licenseInfo.expiresAt) : "-"}
-             </p>
-          </div>
+          {licenseInfo.isQuotaMode || licenseInfo.trial?.enabled ? (
+            <>
+              <div>
+                 <Label className="text-slate-500 text-xs uppercase tracking-wider mb-1 block">Sisa Kuota Transaksi</Label>
+                 <p className="font-semibold text-violet-700 text-lg">
+                   {licenseInfo.trial?.remaining ?? 0} Nota Kain
+                 </p>
+                 <p className="text-[11px] text-slate-400 mt-0.5">
+                   {licenseInfo.trial?.used ?? 0} dari {licenseInfo.trial?.quota ?? 0} nota terpakai
+                 </p>
+              </div>
+              <div>
+                 <Label className="text-slate-500 text-xs uppercase tracking-wider mb-1 block">Aksi Cepat</Label>
+                 <button
+                   onClick={licenseInfo.openBillingModal}
+                   className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-violet-600 hover:bg-violet-700 text-white rounded-xl text-xs font-bold transition shadow-sm"
+                 >
+                   🎟️ Top-Up Kuota via QRIS
+                 </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div>
+                 <Label className="text-slate-500 text-xs uppercase tracking-wider mb-1 block">Sisa Hari</Label>
+                 <p className={`font-semibold ${licenseInfo.daysLeft <= 7 && licenseInfo.daysLeft > 0 ? 'text-orange-600' : 'text-slate-800'}`}>
+                   {licenseInfo.daysLeft} Hari
+                 </p>
+              </div>
+              <div>
+                 <Label className="text-slate-500 text-xs uppercase tracking-wider mb-1 block">Masa Berlaku</Label>
+                 <p className="font-semibold text-slate-800">
+                   {licenseInfo.expiresAt ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'long' }).format(licenseInfo.expiresAt) : "-"}
+                 </p>
+              </div>
+            </>
+          )}
         </div>
 
         {/* Form Perpanjangan / Masukkan Key Baru */}
-        <div className="border-t border-slate-100 p-4 sm:p-6">
-          {!showRenewForm ? (
+        <div className="border-t border-slate-100 p-4 sm:p-6 flex flex-wrap gap-4 items-center justify-between">
+          <div className="flex items-center gap-3">
             <button
-              onClick={() => setShowRenewForm(true)}
-              className="flex items-center gap-2 text-sm text-violet-600 hover:text-violet-800 font-semibold transition-colors"
+              onClick={licenseInfo.openBillingModal}
+              className="inline-flex items-center gap-2 text-sm text-emerald-600 hover:text-emerald-800 font-bold transition-colors bg-emerald-50 px-3.5 py-2 rounded-xl border border-emerald-200"
             >
-              🔑 Masukkan License Key Baru / Perpanjang Lisensi
+              ⚡ Beli Paket & Perpanjang Otomatis via QRIS
             </button>
-          ) : (
+            <button
+              onClick={() => licenseInfo.refreshLicense()}
+              className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-800 transition"
+              title="Periksa ulang status dari server"
+            >
+              🔄 Refresh Status
+            </button>
+          </div>
+
+          <div>
+            {!showRenewForm ? (
+              <button
+                onClick={() => setShowRenewForm(true)}
+                className="flex items-center gap-2 text-sm text-violet-600 hover:text-violet-800 font-semibold transition-colors"
+              >
+                🔑 Masukkan Key Manual
+              </button>
+            ) : null}
+          </div>
+        </div>
+
+        {showRenewForm && (
+          <div className="border-t border-slate-100 p-4 sm:p-6 bg-slate-50/50">
             <div className="flex flex-col sm:flex-row items-end gap-3">
               <div className="flex-1 space-y-1.5">
                 <Label className="text-xs font-semibold text-slate-600">License Key Baru</Label>
                 <Input
                   value={renewKeyInput}
                   onChange={(e) => setRenewKeyInput(e.target.value.toUpperCase())}
+                  placeholder="VOC-XXXX-YYMMDD-XXXX"
+                  className="font-mono tracking-widest text-center bg-white border-slate-200 rounded-xl focus-visible:ring-violet-500"
+                  autoFocus
+                />
+                <p className="text-[11px] text-slate-400">Masukkan kode lisensi baru yang diberikan oleh Admin.</p>
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  onClick={handleRenewLicense}
+                  disabled={renewLoading || !renewKeyInput.trim()}
+                  className="bg-violet-600 hover:bg-violet-700 text-white rounded-xl h-10 px-5 text-sm font-semibold"
+                >
+                  {renewLoading ? "Memverifikasi..." : "Aktifkan"}
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => { setShowRenewForm(false); setRenewKeyInput(""); }}
+                  className="rounded-xl h-10 px-4 text-sm"
+                >
+                  Batal
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
                   placeholder="VOC-XXXX-YYMMDD-XXXX"
                   className="font-mono tracking-widest text-center bg-slate-50 border-slate-200 rounded-xl focus-visible:ring-violet-500"
                   autoFocus

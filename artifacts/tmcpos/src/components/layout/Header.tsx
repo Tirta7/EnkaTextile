@@ -1,7 +1,8 @@
-import { Menu, Moon, Sun, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { Menu, Moon, Sun, PanelLeftClose, PanelLeftOpen, Ticket, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useWebSocket } from "@/hooks/useWebSocket";
 import { useSettings } from "@/hooks/useSettings";
+import { useLicense } from "@/hooks/useLicense";
 import { cn } from "@/lib/utils";
 
 interface HeaderProps {
@@ -15,6 +16,7 @@ interface HeaderProps {
 export function Header({ onMenuClick, theme, onThemeToggle, sidebarCollapsed, onSidebarToggle }: HeaderProps) {
   const { isConnected } = useWebSocket();
   const { data: settings } = useSettings();
+  const { trial, daysLeft, isQuotaMode, openBillingModal } = useLicense();
   const appName = settings?.["app_name"] || "EnkaTextile";
 
   return (
@@ -68,6 +70,28 @@ export function Header({ onMenuClick, theme, onThemeToggle, sidebarCollapsed, on
       </div>
 
       <div className="flex items-center gap-2">
+        {/* License / Quota indicator with Top-up trigger */}
+        {isQuotaMode || trial?.enabled ? (
+          <button
+            onClick={openBillingModal}
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border border-violet-500/30 bg-violet-500/10 text-violet-700 dark:text-violet-300 hover:bg-violet-500/20 transition-all cursor-pointer"
+            title="Klik untuk Top-Up Kuota Transaksi Nota Kain"
+          >
+            <Ticket size={13} className="text-violet-500" />
+            <span>Sisa {trial.remaining} Nota</span>
+            <span className="text-[10px] bg-violet-600 text-white px-1.5 py-0.5 rounded-full font-bold">Top Up</span>
+          </button>
+        ) : daysLeft > 0 ? (
+          <button
+            onClick={openBillingModal}
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 transition-all cursor-pointer"
+            title="Klik untuk info paket lisensi"
+          >
+            <ShieldCheck size={13} className="text-emerald-500" />
+            <span>{daysLeft} Hari</span>
+          </button>
+        ) : null}
+
         {/* Live indicator */}
         <div
           className={cn(

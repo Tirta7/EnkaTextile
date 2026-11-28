@@ -3,6 +3,8 @@ import { useLicense } from "@/hooks/useLicense";
 import LicenseActivation from "@/pages/LicenseActivation";
 import LicenseExpired from "@/pages/LicenseExpired";
 import EmergencyLock from "@/pages/EmergencyLock";
+import VocmlBillingModal from "@/components/VocmlBillingModal";
+import CelebrationModal from "@/components/CelebrationModal";
 import { Loader2, AlertTriangle, X } from "lucide-react";
 
 // Banner peringatan lisensi akan berakhir (muncul jika sisa <= 7 hari)
@@ -49,7 +51,22 @@ function LicenseExpiryBanner({
 }
 
 export function LicenseGate({ children }: { children: React.ReactNode }) {
-  const { status, daysLeft, isValid, reason } = useLicense();
+  const licenseState = useLicense();
+  const {
+    status,
+    daysLeft,
+    isValid,
+    reason,
+    license,
+    showBillingModal,
+    closeBillingModal,
+    showCelebration,
+    celebrationData,
+    closeCelebration,
+    refreshLicense,
+    claimVoucher,
+  } = licenseState;
+
   const [dismissed, setDismissed] = useState(() => {
     try {
       const stored = sessionStorage.getItem("license_banner_dismissed_day");
@@ -87,20 +104,84 @@ export function LicenseGate({ children }: { children: React.ReactNode }) {
   }
 
   if (status === "not_activated") {
-    return <LicenseActivation />;
+    return (
+      <>
+        <LicenseActivation />
+        <VocmlBillingModal
+          isOpen={showBillingModal}
+          onClose={closeBillingModal}
+          license={license}
+          onRefresh={refreshLicense}
+          onClaimVoucher={claimVoucher}
+        />
+        <CelebrationModal
+          isOpen={showCelebration}
+          onClose={closeCelebration}
+          data={celebrationData}
+        />
+      </>
+    );
   }
 
   if (status === "expired") {
-    return <LicenseExpired />;
+    return (
+      <>
+        <LicenseExpired />
+        <VocmlBillingModal
+          isOpen={showBillingModal}
+          onClose={closeBillingModal}
+          license={license}
+          onRefresh={refreshLicense}
+          onClaimVoucher={claimVoucher}
+        />
+        <CelebrationModal
+          isOpen={showCelebration}
+          onClose={closeCelebration}
+          data={celebrationData}
+        />
+      </>
+    );
   }
 
   if (status === "locked") {
-    return <EmergencyLock reason={reason} />;
+    return (
+      <>
+        <EmergencyLock reason={reason} />
+        <VocmlBillingModal
+          isOpen={showBillingModal}
+          onClose={closeBillingModal}
+          license={license}
+          onRefresh={refreshLicense}
+          onClaimVoucher={claimVoucher}
+        />
+        <CelebrationModal
+          isOpen={showCelebration}
+          onClose={closeCelebration}
+          data={celebrationData}
+        />
+      </>
+    );
   }
 
   // Fallback pengamanan ekstra: Jika status tidak dikenali tapi lisensi tidak valid, paksa tampilkan aktivasi
   if (!isValid) {
-    return <LicenseActivation />;
+    return (
+      <>
+        <LicenseActivation />
+        <VocmlBillingModal
+          isOpen={showBillingModal}
+          onClose={closeBillingModal}
+          license={license}
+          onRefresh={refreshLicense}
+          onClaimVoucher={claimVoucher}
+        />
+        <CelebrationModal
+          isOpen={showCelebration}
+          onClose={closeCelebration}
+          data={celebrationData}
+        />
+      </>
+    );
   }
 
   const showBanner = !dismissed && daysLeft > 0 && daysLeft <= 7;
@@ -114,6 +195,22 @@ export function LicenseGate({ children }: { children: React.ReactNode }) {
       <div className="flex-1 min-h-0 w-full flex flex-col overflow-hidden">
         {children}
       </div>
+
+      {/* Global QRIS Billing Modal */}
+      <VocmlBillingModal
+        isOpen={showBillingModal}
+        onClose={closeBillingModal}
+        license={license}
+        onRefresh={refreshLicense}
+        onClaimVoucher={claimVoucher}
+      />
+
+      {/* Global Realtime Unlock Celebration Modal */}
+      <CelebrationModal
+        isOpen={showCelebration}
+        onClose={closeCelebration}
+        data={celebrationData}
+      />
     </div>
   );
 }

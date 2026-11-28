@@ -57,7 +57,8 @@ export function verifyLicenseKey(key, machineId, product, publicKeyPem) {
     }
     const midHash = crypto.createHash('sha256').update(String(machineId).trim().toUpperCase()).digest().subarray(0, 8);
     if (!midHash.equals(payload.subarray(6, 14))) return { valid: false, reason: 'Key bukan untuk komputer ini' };
-    if (payload[1] !== PRODUCT_CODES[product]) return { valid: false, reason: 'Key bukan untuk aplikasi ini' };
+    const isEnkaPosMatch = (product === 'enkatextile' || product === 'pos') && (payload[1] === PRODUCT_CODES['enkatextile'] || payload[1] === PRODUCT_CODES['pos']);
+    if (payload[1] !== PRODUCT_CODES[product] && !isEnkaPosMatch) return { valid: false, reason: 'Key bukan untuk aplikasi ini' };
     const expiresAt = dayToDate(payload.readUInt16BE(2));
     return { valid: true, expiresAt, expired: expiresAt < todayStr() };
   } catch {

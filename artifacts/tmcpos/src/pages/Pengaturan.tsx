@@ -693,10 +693,10 @@ export default function Pengaturan() {
               <div className="flex gap-2">
                 <Button
                   onClick={handleRenewLicense}
-                  disabled={renewLoading || !renewKeyInput.trim()}
+                  disabled={isRenewing || !renewKeyInput.trim()}
                   className="bg-violet-600 hover:bg-violet-700 text-white rounded-xl h-10 px-5 text-sm font-semibold"
                 >
-                  {renewLoading ? "Memverifikasi..." : "Aktifkan"}
+                  {isRenewing ? "Memverifikasi..." : "Aktifkan"}
                 </Button>
                 <Button
                   variant="outline"
@@ -709,31 +709,6 @@ export default function Pengaturan() {
             </div>
           </div>
         )}
-                  placeholder="VOC-XXXX-YYMMDD-XXXX"
-                  className="font-mono tracking-widest text-center bg-slate-50 border-slate-200 rounded-xl focus-visible:ring-violet-500"
-                  autoFocus
-                />
-                <p className="text-[11px] text-slate-400">Masukkan kode lisensi baru yang diberikan oleh Admin.</p>
-              </div>
-              <div className="flex gap-2 w-full sm:w-auto">
-                <Button
-                  variant="outline"
-                  className="flex-1 sm:flex-none rounded-xl border-slate-200"
-                  onClick={() => { setShowRenewForm(false); setRenewKeyInput(""); }}
-                >
-                  Batal
-                </Button>
-                <Button
-                  onClick={handleRenewLicense}
-                  disabled={isRenewing || !renewKeyInput.trim()}
-                  className="flex-1 sm:flex-none rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-semibold"
-                >
-                  {isRenewing ? "Memverifikasi..." : "✓ Aktifkan Key"}
-                </Button>
-              </div>
-            </div>
-          )}
-        </div>
       </div>
 
       {/* Payment Methods Card */}

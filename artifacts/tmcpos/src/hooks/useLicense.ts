@@ -120,11 +120,29 @@ export function useLicense() {
   }, []);
 
   // Handler saat lisensi/kuota diperbarui via QRIS (< 2 Detik)
-  const handleRenew = useCallback((payload: any = {}) => {
+  const handleRenew = useCallback(async (payload: any = {}) => {
     playChime();
 
     const isFullyUnlocked = payload.allowed !== false;
     const isQuotaPkg = payload.package_type === "quota" || Boolean(payload.quota);
+
+    // Ambil data lisensi terbaru dari server untuk memastikan tanggal expiresAt terisi
+    const latest = await checkLicense();
+    const rawExp = payload.expires_at || payload.expiresAt || latest?.expiresAt || "";
+
+    let formattedExp = "";
+    if (rawExp) {
+      try {
+        const d = new Date(rawExp);
+        if (!isNaN(d.getTime())) {
+          formattedExp = new Intl.DateTimeFormat("id-ID", { dateStyle: "long" }).format(d);
+        } else {
+          formattedExp = String(rawExp);
+        }
+      } catch {
+        formattedExp = String(rawExp);
+      }
+    }
 
     if (isFullyUnlocked) {
       setData((prev) => ({
@@ -133,13 +151,13 @@ export function useLicense() {
         allowed: true,
         isValid: true,
         isLocked: false,
-        expiresAt: payload.expires_at || prev.expiresAt,
-        remainingDays: payload.remaining_days || prev.remainingDays,
-        daysLeft: payload.remaining_days || prev.daysLeft,
+        expiresAt: latest?.expiresAt || payload.expires_at || prev.expiresAt,
+        remainingDays: latest?.remainingDays ?? payload.remaining_days ?? prev.remainingDays,
+        daysLeft: latest?.daysLeft ?? payload.remaining_days ?? prev.daysLeft,
         trial: {
           ...prev.trial,
-          quota: payload.trial_quota ?? ((prev.trial?.quota || 0) + (payload.quota || 0)),
-          remaining: payload.trial_remaining ?? ((prev.trial?.remaining || 0) + (payload.quota || 0)),
+          quota: latest?.trial?.quota ?? payload.trial_quota ?? ((prev.trial?.quota || 0) + (payload.quota || 0)),
+          remaining: latest?.trial?.remaining ?? payload.trial_remaining ?? ((prev.trial?.remaining || 0) + (payload.quota || 0)),
         },
       }));
 
@@ -148,14 +166,12 @@ export function useLicense() {
         packageName: payload.package || (isQuotaPkg ? "Top-Up Kuota Nota Kain" : "Perpanjangan Lisensi"),
         amountText: payload.amount_text || "",
         quotaAdded: payload.quota || 0,
-        quotaRemaining: payload.trial_remaining,
-        expiresAt: payload.expires_at || "",
+        quotaRemaining: latest?.trial?.remaining ?? payload.trial_remaining,
+        expiresAt: formattedExp,
       });
       setShowCelebration(true);
       setShowBillingModal(false);
     }
-
-    checkLicense();
   }, [checkLicense]);
 
   // Handler saat dikunci remote dari VOC ML (< 2 Detik)

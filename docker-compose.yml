@@ -28,6 +28,8 @@ services:
       - docker.env
     ports:
       - "8080:8080"
+    volumes:
+      - vocpos_uploads_data:/app/artifacts/api-server/uploads
     depends_on:
       db:
         condition: service_healthy
@@ -44,3 +46,4 @@ services:
 
 volumes:
   vocpos_db_data:
+  vocpos_uploads_data:

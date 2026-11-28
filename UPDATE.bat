@@ -29,7 +29,7 @@ if "!GITHUB_TOKEN!"=="" (
 )
 
 :: ─── STEP 0: Backup database SEBELUM update ────────────────────────────────
-echo  [0/4] Backup database sebelum update...
+echo  [0/4] Backup database dan file foto sebelum update...
 if not exist "%INSTALL_DIR%backups" mkdir "%INSTALL_DIR%backups"
 for /f "tokens=1-3 delims=/ " %%a in ("%date%") do set TGLNOW=%%c%%a%%b
 for /f "tokens=1-2 delims=:." %%a in ("%time: =0%") do set JAMNOW=%%a%%b
@@ -40,6 +40,11 @@ if exist "%BACKUP_FILE%" (
     echo  [OK] Backup tersimpan: %BACKUP_FILE%
 ) else (
     echo  [WARN] Backup gagal - lanjutkan dengan hati-hati
+)
+
+docker cp vocpos-app:/app/artifacts/api-server/uploads "%INSTALL_DIR%backups\uploads_%TGLNOW%_%JAMNOW%" 2>nul
+if exist "%INSTALL_DIR%backups\uploads_%TGLNOW%_%JAMNOW%" (
+    echo  [OK] Backup foto produk tersimpan: backups\uploads_%TGLNOW%_%JAMNOW%
 )
 echo.
 

@@ -322,6 +322,8 @@ echo [4/8] Mempersiapkan docker-compose.yml...
     echo       - docker.env
     echo     ports:
     echo       - "8080:8080"
+    echo     volumes:
+    echo       - vocpos_uploads_data:/app/artifacts/api-server/uploads
     echo     depends_on:
     echo       db:
     echo         condition: service_healthy
@@ -342,6 +344,7 @@ echo [4/8] Mempersiapkan docker-compose.yml...
     echo.
     echo volumes:
     echo   vocpos_db_data:
+    echo   vocpos_uploads_data:
 ) > "!INSTALL_DIR!docker-compose.yml"
 echo  [OK] docker-compose.yml siap.
 

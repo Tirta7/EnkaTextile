@@ -1,12 +1,197 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { categoriesTable, productsTable } from "@workspace/db";
-import { eq, sql } from "drizzle-orm";
+import { categoriesTable, productsTable, purchasesTable, purchaseItemsTable, payablesTable } from "@workspace/db";
+import { eq, sql, inArray } from "drizzle-orm";
 import { CreateCategoryBody, UpdateCategoryBody } from "@workspace/api-zod";
 import { broadcastRefresh } from "../lib/websocket";
 import * as XLSX from "xlsx";
 
 const router = Router();
+
+interface SyncSummary {
+  productsUpdated: number;
+  purchaseItemsUpdated: number;
+  purchasesUpdated: number;
+  payablesSynced: number;
+}
+
+/**
+ * Auto-Sync Harga Kategori ke:
+ * 1. Master Barang (products) yang harganya masih Rp 0 (atau sebelumnya mengikuti harga kategori lama)
+ * 2. Faktur Pembelian (purchase_items, purchases, payables) yang masih Rp 0 (Belum Ada Harga)
+ *    Catatan: Tidak pernah mengubah faktur pembelian lama yang sudah memiliki harga > 0.
+ */
+async function syncCategoryPrices(
+  categoryId: number,
+  prevPrices?: {
+    costPricePerMeter?: number;
+    pricePerMeter?: number;
+    costPricePerRoll?: number | null;
+    pricePerRoll?: number | null;
+  }
+): Promise<SyncSummary> {
+  const summary: SyncSummary = {
+    productsUpdated: 0,
+    purchaseItemsUpdated: 0,
+    purchasesUpdated: 0,
+    payablesSynced: 0,
+  };
+
+  const [cat] = await db.select().from(categoriesTable).where(eq(categoriesTable.id, categoryId)).limit(1);
+  if (!cat) return summary;
+
+  const catCost = parseFloat(String(cat.costPricePerMeter ?? "0")) || 0;
+  const catSell = parseFloat(String(cat.pricePerMeter ?? "0")) || 0;
+  const catCostRoll = cat.costPricePerRoll !== null && cat.costPricePerRoll !== undefined ? parseFloat(String(cat.costPricePerRoll)) : null;
+  const catSellRoll = cat.pricePerRoll !== null && cat.pricePerRoll !== undefined ? parseFloat(String(cat.pricePerRoll)) : null;
+
+  if (catCost <= 0 && catSell <= 0 && !catCostRoll && !catSellRoll) {
+    return summary;
+  }
+
+  // 1. Sync ke Master Barang dalam kategori ini
+  const catProducts = await db.select().from(productsTable).where(eq(productsTable.categoryId, categoryId));
+  const productIds: number[] = [];
+
+  for (const prod of catProducts) {
+    productIds.push(prod.id);
+    const prodCost = parseFloat(String(prod.costPricePerMeter ?? "0")) || 0;
+    const prodSell = parseFloat(String(prod.pricePerMeter ?? "0")) || 0;
+    const prodCostRoll = prod.costPricePerRoll !== null && prod.costPricePerRoll !== undefined ? parseFloat(String(prod.costPricePerRoll)) : null;
+    const prodSellRoll = prod.pricePerRoll !== null && prod.pricePerRoll !== undefined ? parseFloat(String(prod.pricePerRoll)) : null;
+
+    const prodUpdates: any = {};
+    if (catCost > 0 && (prodCost <= 0 || (prevPrices?.costPricePerMeter && prevPrices.costPricePerMeter > 0 && prodCost === prevPrices.costPricePerMeter && catCost !== prodCost))) {
+      prodUpdates.costPricePerMeter = String(catCost);
+    }
+    if (catSell > 0 && (prodSell <= 0 || (prevPrices?.pricePerMeter && prevPrices.pricePerMeter > 0 && prodSell === prevPrices.pricePerMeter && catSell !== prodSell))) {
+      prodUpdates.pricePerMeter = String(catSell);
+    }
+    if (catCostRoll && catCostRoll > 0 && (!prodCostRoll || prodCostRoll <= 0)) {
+      prodUpdates.costPricePerRoll = String(catCostRoll);
+    }
+    if (catSellRoll && catSellRoll > 0 && (!prodSellRoll || prodSellRoll <= 0)) {
+      prodUpdates.pricePerRoll = String(catSellRoll);
+    }
+
+    if (Object.keys(prodUpdates).length > 0) {
+      prodUpdates.updatedAt = new Date();
+      await db.update(productsTable).set(prodUpdates).where(eq(productsTable.id, prod.id));
+      summary.productsUpdated++;
+    }
+  }
+
+  // 2. Sync ke Faktur Pembelian yang masih Rp 0 (hanya jika Harga Beli / Modal > 0)
+  if (catCost > 0 && productIds.length > 0) {
+    const relatedItems = await db
+      .select()
+      .from(purchaseItemsTable)
+      .where(inArray(purchaseItemsTable.productId, productIds));
+
+    const affectedPurchaseIds = new Set<number>();
+
+    for (const item of relatedItems) {
+      const itemPrice = parseFloat(String(item.pricePerMeter ?? "0")) || 0;
+      if (itemPrice <= 0) {
+        const meters = parseFloat(String(item.meters ?? "0")) || 0;
+        const newSubtotal = Math.round(meters * catCost);
+        await db
+          .update(purchaseItemsTable)
+          .set({
+            pricePerMeter: String(catCost),
+            subtotal: String(newSubtotal),
+          })
+          .where(eq(purchaseItemsTable.id, item.id));
+
+        summary.purchaseItemsUpdated++;
+        affectedPurchaseIds.add(item.purchaseId);
+      }
+    }
+
+    // Hitung ulang total faktur pembelian & sinkronkan kewajiban hutang (payables)
+    for (const purchaseId of affectedPurchaseIds) {
+      const [purchase] = await db.select().from(purchasesTable).where(eq(purchasesTable.id, purchaseId)).limit(1);
+      if (!purchase) continue;
+
+      const allPurchaseItems = await db
+        .select()
+        .from(purchaseItemsTable)
+        .where(eq(purchaseItemsTable.purchaseId, purchaseId));
+
+      const newTotalAmount = allPurchaseItems.reduce((sum, i) => sum + (parseFloat(String(i.subtotal ?? "0")) || 0), 0);
+      const prevTotal = parseFloat(String(purchase.totalAmount ?? "0")) || 0;
+      const currentPaid = parseFloat(String(purchase.paidAmount ?? "0")) || 0;
+      const isKredit = purchase.paymentType === "kredit" || purchase.paymentType === "tempo";
+
+      let newPaidAmount = currentPaid;
+      if (!isKredit && prevTotal <= 0 && currentPaid <= 0) {
+        newPaidAmount = newTotalAmount;
+      }
+
+      const newStatus = newTotalAmount > 0 && newPaidAmount >= newTotalAmount
+        ? "lunas"
+        : newPaidAmount > 0
+          ? "partial"
+          : "tempo";
+
+      await db
+        .update(purchasesTable)
+        .set({
+          totalAmount: String(newTotalAmount),
+          paidAmount: String(newPaidAmount),
+          status: newStatus,
+          updatedAt: new Date(),
+        })
+        .where(eq(purchasesTable.id, purchaseId));
+
+      summary.purchasesUpdated++;
+
+      // Sinkronkan tabel Hutang (payables)
+      const existingPayables = await db
+        .select()
+        .from(payablesTable)
+        .where(eq(payablesTable.purchaseId, purchaseId));
+
+      if (newStatus !== "lunas" && newTotalAmount > 0) {
+        const payableStatus = newPaidAmount > 0 ? "partial" : "unpaid";
+        if (existingPayables.length === 0) {
+          await db.insert(payablesTable).values({
+            purchaseId: purchase.id,
+            supplierId: purchase.supplierId,
+            totalAmount: String(newTotalAmount),
+            paidAmount: String(newPaidAmount),
+            status: payableStatus,
+            dueDate: purchase.dueDate ?? null,
+          });
+        } else {
+          await db
+            .update(payablesTable)
+            .set({
+              totalAmount: String(newTotalAmount),
+              paidAmount: String(newPaidAmount),
+              status: payableStatus,
+              updatedAt: new Date(),
+            })
+            .where(eq(payablesTable.purchaseId, purchaseId));
+        }
+        summary.payablesSynced++;
+      } else if (newStatus === "lunas" && existingPayables.length > 0) {
+        await db
+          .update(payablesTable)
+          .set({
+            totalAmount: String(newTotalAmount),
+            paidAmount: String(newPaidAmount),
+            status: "paid",
+            updatedAt: new Date(),
+          })
+          .where(eq(payablesTable.purchaseId, purchaseId));
+        summary.payablesSynced++;
+      }
+    }
+  }
+
+  return summary;
+}
 
 router.get("/categories", async (req, res) => {
   const categories = await db
@@ -333,6 +518,9 @@ router.post("/categories/import", async (req, res): Promise<void> => {
       categoryMap.set(c.name.trim().toLowerCase(), c);
     }
 
+    let totalSyncedProducts = 0;
+    let totalSyncedPurchases = 0;
+
     for (let i = 0; i < rawRows.length; i++) {
       const row = rawRows[i];
       const rowIdx = i + 2;
@@ -378,10 +566,17 @@ router.post("/categories/import", async (req, res): Promise<void> => {
         if (rawPriceRoll !== "") updateData.pricePerRoll = String(parseFloat(rawPriceRoll.replace(',', '.')) || 0);
 
         if (existing) {
+          const prevPrices = {
+            costPricePerMeter: parseFloat(String(existing.costPricePerMeter ?? "0")) || 0,
+            pricePerMeter: parseFloat(String(existing.pricePerMeter ?? "0")) || 0,
+          };
           await db
             .update(categoriesTable)
             .set(updateData)
             .where(eq(categoriesTable.id, existing.id));
+          const syncRes = await syncCategoryPrices(existing.id, prevPrices);
+          totalSyncedProducts += syncRes.productsUpdated;
+          totalSyncedPurchases += syncRes.purchasesUpdated;
           updatedCount++;
         } else {
           const [newCat] = await db
@@ -413,6 +608,8 @@ router.post("/categories/import", async (req, res): Promise<void> => {
       updated: updatedCount,
       skipped: skippedCount,
       failed: errors.length,
+      syncedProducts: totalSyncedProducts,
+      syncedPurchases: totalSyncedPurchases,
       errors: errors.slice(0, 10),
     });
   } catch (err: any) {
@@ -469,10 +666,50 @@ router.get("/categories/:id", async (req, res): Promise<void> => {
   res.json(cat);
 });
 
+// ─── POST /categories/sync-all-prices ───────────────────────────────────────
+router.post("/categories/sync-all-prices", async (_req, res): Promise<void> => {
+  try {
+    const allCats = await db.select().from(categoriesTable);
+    const total: SyncSummary = {
+      productsUpdated: 0,
+      purchaseItemsUpdated: 0,
+      purchasesUpdated: 0,
+      payablesSynced: 0,
+    };
+
+    for (const cat of allCats) {
+      const r = await syncCategoryPrices(cat.id);
+      total.productsUpdated += r.productsUpdated;
+      total.purchaseItemsUpdated += r.purchaseItemsUpdated;
+      total.purchasesUpdated += r.purchasesUpdated;
+      total.payablesSynced += r.payablesSynced;
+    }
+
+    if (total.productsUpdated > 0 || total.purchasesUpdated > 0) {
+      broadcastRefresh();
+    }
+
+    res.json({ success: true, ...total });
+  } catch (err: any) {
+    console.error("Sync all category prices error:", err);
+    res.status(500).json({ error: err.message || "Gagal menyinkronkan harga kategori" });
+  }
+});
+
 router.patch("/categories/:id", async (req, res): Promise<void> => {
   const id = parseInt(req.params.id);
   const parsed = UpdateCategoryBody.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+
+  const [beforeCat] = await db.select().from(categoriesTable).where(eq(categoriesTable.id, id)).limit(1);
+  if (!beforeCat) { res.status(404).json({ error: "Not found" }); return; }
+
+  const prevPrices = {
+    costPricePerMeter: parseFloat(String(beforeCat.costPricePerMeter ?? "0")) || 0,
+    pricePerMeter: parseFloat(String(beforeCat.pricePerMeter ?? "0")) || 0,
+    costPricePerRoll: beforeCat.costPricePerRoll !== null ? parseFloat(String(beforeCat.costPricePerRoll)) : null,
+    pricePerRoll: beforeCat.pricePerRoll !== null ? parseFloat(String(beforeCat.pricePerRoll)) : null,
+  };
   
   const updateData: any = { updatedAt: new Date() };
   if (parsed.data.name !== undefined) updateData.name = parsed.data.name;
@@ -486,6 +723,10 @@ router.patch("/categories/:id", async (req, res): Promise<void> => {
 
   const [cat] = await db.update(categoriesTable).set(updateData).where(eq(categoriesTable.id, id)).returning();
   if (!cat) { res.status(404).json({ error: "Not found" }); return; }
+
+  // Otomatis sinkronkan harga kategori ke Master Barang & Faktur Pembelian Rp 0 (+ Hutang)
+  const syncSummary = await syncCategoryPrices(id, prevPrices);
+  broadcastRefresh();
   
   res.json({
     ...cat,
@@ -494,6 +735,7 @@ router.patch("/categories/:id", async (req, res): Promise<void> => {
     costPricePerRoll: cat.costPricePerRoll !== null ? Number(cat.costPricePerRoll) : null,
     pricePerRoll: cat.pricePerRoll !== null ? Number(cat.pricePerRoll) : null,
     productCount: 0,
+    syncSummary,
   });
 });
 

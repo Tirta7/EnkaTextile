@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useLocation } from "wouter";
 import { PageHeader } from "../components/PageHeader";
 import { PaginationControl } from "../components/PaginationControl";
-import { useListPurchases, useCreatePurchase, useListSuppliers, useListProducts, useListPaymentMethods, useListCategories, getListPurchasesQueryKey, getListSuppliersQueryKey, getListProductsQueryKey, getListPaymentMethodsQueryKey, getListCategoriesQueryKey } from "@workspace/api-client-react";
+import { useListPurchases, useCreatePurchase, useListSuppliers, useListProducts, useListPaymentMethods, useListCategories, getListPurchasesQueryKey, getListSuppliersQueryKey, getListProductsQueryKey, getListPaymentMethodsQueryKey, getListCategoriesQueryKey, getListPayablesQueryKey } from "@workspace/api-client-react";
 import { sessionExpiredEvent } from "@/hooks/useAuth";
 import { useQueryClient, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -43,6 +43,7 @@ export default function Pembelian() {
   const [dateTo, setDateTo] = useState("");
   const [isOpen, setIsOpen] = useState(false);
   const [viewDetailId, setViewDetailId] = useState<number | null>(null);
+  const [isSyncingPrices, setIsSyncingPrices] = useState(false);
   const [items, setItems] = useState<PurchaseItem[]>([]);
   const [supplierId, setSupplierId] = useState<string>("");
   const [paymentType, setPaymentType] = useState<string>("tunai");
@@ -70,6 +71,37 @@ export default function Pembelian() {
   const { data: paymentMethods = [] } = useListPaymentMethods({ query: { queryKey: getListPaymentMethodsQueryKey() } });
   const queryClient = useQueryClient();
   const { toast } = useToast();
+
+  const handleSyncFromCategories = async () => {
+    setIsSyncingPrices(true);
+    try {
+      const res = await fetch("/api/categories/sync-all-prices", {
+        method: "POST",
+        credentials: "include",
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Gagal menyinkronkan harga");
+      queryClient.invalidateQueries({ queryKey: getListPurchasesQueryKey({}) });
+      queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
+      queryClient.invalidateQueries({ queryKey: getListPayablesQueryKey() });
+
+      if (data.purchasesUpdated > 0 || data.productsUpdated > 0) {
+        toast({
+          title: "✅ Auto-Sinkron Harga Selesai!",
+          description: `${data.purchasesUpdated} nota pembelian Rp 0, ${data.productsUpdated} barang, dan ${data.payablesSynced} hutang supplier berhasil diperbarui dari harga kategori.`,
+        });
+      } else {
+        toast({
+          title: "Belum ada nota Rp 0 yang bisa disinkronkan",
+          description: "Pastikan Harga Beli pada kategori terkait di menu Kategori sudah diisi (> Rp 0).",
+        });
+      }
+    } catch (err: any) {
+      toast({ title: "Gagal sinkronisasi", description: err.message, variant: "destructive" });
+    } finally {
+      setIsSyncingPrices(false);
+    }
+  };
 
   const createMutation = useCreatePurchase({
     mutation: {
@@ -414,15 +446,24 @@ export default function Pembelian() {
                 </div>
               </div>
             </div>
-            <button
-              onClick={() => {
-                setActiveTab("perlu_perhatian" as any);
-                setCurrentPage(1);
-              }}
-              className="text-[11px] font-bold text-white bg-rose-600 hover:bg-rose-700 px-3 py-1.5 rounded-xl shrink-0 transition-colors shadow-xs self-start sm:self-auto"
-            >
-              Filter {zeroPricePurchasesCount} Nota Perlu Diperbaiki
-            </button>
+            <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-auto">
+              <button
+                onClick={handleSyncFromCategories}
+                disabled={isSyncingPrices}
+                className="text-[11px] font-bold text-rose-700 bg-white hover:bg-rose-100 border border-rose-300 px-3 py-1.5 rounded-xl transition-colors shadow-xs disabled:opacity-60"
+              >
+                {isSyncingPrices ? "Menyinkronkan..." : "🔄 Sinkronkan dari Harga Kategori"}
+              </button>
+              <button
+                onClick={() => {
+                  setActiveTab("perlu_perhatian" as any);
+                  setCurrentPage(1);
+                }}
+                className="text-[11px] font-bold text-white bg-rose-600 hover:bg-rose-700 px-3 py-1.5 rounded-xl transition-colors shadow-xs"
+              >
+                Filter {zeroPricePurchasesCount} Nota Perlu Diperbaiki
+              </button>
+            </div>
           </div>
         )}
 

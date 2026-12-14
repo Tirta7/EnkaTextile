@@ -1005,6 +1005,8 @@ router.post("/purchases/import", async (req, res): Promise<void> => {
 
             const barcode = rawBarcode || `PRD-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
             const costPriceStr = pricePerMeter > 0 ? pricePerMeter.toString() : (cat?.costPricePerMeter || "0");
+            const catSellNum = parseFloat(String(cat?.pricePerMeter || "0")) || 0;
+            const sellPriceStr = catSellNum > 0 ? catSellNum.toString() : costPriceStr;
 
             const [newProd] = await db.insert(productsTable).values({
               name: prodName,
@@ -1013,7 +1015,7 @@ router.post("/purchases/import", async (req, res): Promise<void> => {
               primaryUnit: detectedUnit,
               secondaryUnit: (cat?.secondaryUnit) || "ROLL",
               costPricePerMeter: costPriceStr,
-              pricePerMeter: costPriceStr,
+              pricePerMeter: sellPriceStr,
               rollStock: "0",
               meterStock: "0",
               minStock: "0",

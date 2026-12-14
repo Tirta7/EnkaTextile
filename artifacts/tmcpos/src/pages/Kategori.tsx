@@ -1,6 +1,6 @@
 import { useState, useRef } from "react";
 import { PaginationControl } from "../components/PaginationControl";
-import { useListCategories, useListUnits, useCreateCategory, useUpdateCategory, useDeleteCategory, getListCategoriesQueryKey, getListUnitsQueryKey } from "@workspace/api-client-react";
+import { useListCategories, useListUnits, useCreateCategory, useUpdateCategory, useDeleteCategory, getListCategoriesQueryKey, getListUnitsQueryKey, getListProductsQueryKey, getListPurchasesQueryKey, getListPayablesQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -72,10 +72,25 @@ export default function Kategori() {
 
   const updateMutation = useUpdateCategory({
     mutation: {
-      onSuccess: () => {
+      onSuccess: (res: any) => {
         queryClient.invalidateQueries({ queryKey: getListCategoriesQueryKey() });
+        queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
+        queryClient.invalidateQueries({ queryKey: getListPurchasesQueryKey({}) });
+        queryClient.invalidateQueries({ queryKey: getListPayablesQueryKey() });
         setEditingCategory(null);
-        toast({ title: "Kategori berhasil diperbarui" });
+
+        const sync = res?.syncSummary;
+        const parts: string[] = [];
+        if (sync?.productsUpdated > 0) parts.push(`${sync.productsUpdated} barang`);
+        if (sync?.purchasesUpdated > 0) parts.push(`${sync.purchasesUpdated} faktur pembelian Rp 0`);
+        if (sync?.payablesSynced > 0) parts.push(`${sync.payablesSynced} hutang supplier`);
+
+        toast({
+          title: "Kategori berhasil diperbarui",
+          description: parts.length > 0
+            ? `Auto-sinkron berhasil memperbarui: ${parts.join(", ")}.`
+            : undefined,
+        });
       },
       onError: (error: any) => {
         console.error("Gagal update kategori:", error);
@@ -196,9 +211,15 @@ export default function Kategori() {
       if (!res.ok) throw new Error(data.error || "Import gagal");
       setImportResult(data);
       queryClient.invalidateQueries({ queryKey: getListCategoriesQueryKey() });
+      queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
+      queryClient.invalidateQueries({ queryKey: getListPurchasesQueryKey({}) });
+      queryClient.invalidateQueries({ queryKey: getListPayablesQueryKey() });
+      const syncNote = (data.syncedProducts || data.syncedPurchases)
+        ? ` Auto-sinkron: ${data.syncedProducts || 0} barang & ${data.syncedPurchases || 0} nota Rp 0.`
+        : "";
       toast({
         title: "Import selesai",
-        description: `${data.created || 0} baru, ${data.updated || 0} diperbarui.`,
+        description: `${data.created || 0} baru, ${data.updated || 0} diperbarui.${syncNote}`,
       });
     } catch (err: any) {
       toast({ title: "Gagal import", description: err.message, variant: "destructive" });

@@ -712,9 +712,14 @@ export default function Penjualan() {
     if (field === "productId") {
       const prod = products?.find(p => p.id === parseInt(value));
       if (prod) {
+        const prodPrice = parseFloat(String(prod.pricePerMeter || 0)) || 0;
+        const cat = categories?.find((c: any) => c.id === prod.categoryId) as any;
+        const catPrice = parseFloat(String(cat?.pricePerMeter || 0)) || 0;
+        const effectivePrice = prodPrice > 0 ? prodPrice : catPrice;
+
         updateItemFields(index, {
           productName: prod.name,
-          pricePerUnit: parseFloat(String(prod.pricePerMeter)),
+          pricePerUnit: effectivePrice,
           primaryUnit: prod.primaryUnit || undefined,
           secondaryUnit: prod.secondaryUnit || undefined,
           categoryId: prod.categoryId

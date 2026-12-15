@@ -210,7 +210,7 @@ export function InvoicePreviewModal({ open, onOpenChange, data, saleId }: Invoic
         backgroundColor: "#ffffff",
         skipFonts: true,
         width: 800,
-        height: element.offsetHeight,
+        height: Math.max(element.offsetHeight, element.scrollHeight),
         style: { transform: 'none', margin: '0' }
       });
       const link = document.createElement("a");
@@ -397,7 +397,7 @@ export function InvoicePreviewModal({ open, onOpenChange, data, saleId }: Invoic
           
           <div ref={containerRef} className="flex-1 p-2 overflow-y-auto overflow-x-auto w-full pb-24 flex justify-center">
             <div style={{ width: scale === 1 ? 'auto' : `${800 * scale}px`, height: scaledHeight === 'auto' ? 'auto' : `${scaledHeight}px`, flexShrink: 0 }}>
-              <div id="printable-invoice" ref={invoiceRef} className="p-2 text-slate-800 bg-white origin-top-left" style={{ fontFamily: "'Inter', sans-serif", width: '800px', transform: `scale(${scale})` }}>
+              <div id="printable-invoice" ref={invoiceRef} className="p-4 text-slate-800 bg-white origin-top-left" style={{ fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif", width: '800px', transform: `scale(${scale})` }}>
               {isLoading && !data ? (
               <div className="flex justify-center items-center h-full pt-12">
                 <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
@@ -418,14 +418,14 @@ export function InvoicePreviewModal({ open, onOpenChange, data, saleId }: Invoic
               )}
 
               {/* Header */}
-              <div className="flex justify-between items-start mb-1 pb-1 relative z-10">
-                <div className="flex-1 w-0 pr-4">
-                  <h1 className="font-bold text-xl text-indigo-900 uppercase tracking-tight truncate">{appName}</h1>
-                  <p className="whitespace-pre-line text-xs text-slate-500 uppercase leading-snug break-words">{appAddress.replace(/, /g, ",\n")}</p>
+              <div className="flex justify-between items-start gap-3 mb-2 pb-2 relative z-10">
+                <div className="w-[37%] min-w-0 pr-2">
+                  <h1 className="font-bold text-xl text-indigo-900 uppercase tracking-tight leading-tight break-words">{appName}</h1>
+                  <p className="whitespace-pre-line text-xs text-slate-500 uppercase leading-snug break-words mt-0.5">{appAddress.replace(/, /g, ",\n")}</p>
                 </div>
                 
-                <div className="shrink-0 flex flex-col items-center justify-start px-2">
-                  <div className="bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full font-bold text-xs uppercase tracking-widest shadow-xs mb-1">Nota Penjualan</div>
+                <div className="w-[26%] shrink-0 flex flex-col items-center justify-start px-1">
+                  <div className="bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full font-bold text-xs uppercase tracking-widest shadow-xs mb-1 whitespace-nowrap">Nota Penjualan</div>
                   <div className="font-bold text-slate-900 text-sm tracking-tight flex items-center justify-center gap-1.5 whitespace-nowrap">
                     <QrCode className="w-4 h-4 text-indigo-400 no-print shrink-0" /> No. {displayData.invoiceNumber || "DRAFT"}
                   </div>
@@ -433,10 +433,10 @@ export function InvoicePreviewModal({ open, onOpenChange, data, saleId }: Invoic
                   {isDraft && <div className="lunas-stamp mt-1 inline-block text-slate-500 px-2 py-1 font-bold text-xs tracking-widest uppercase rounded">DRAFT</div>}
                 </div>
                 
-                <div className="flex-1 w-0 pl-4 text-right text-xs flex flex-col items-end">
-                  <p className="mb-1 text-slate-500 break-words w-full">Pekalongan, <span className="font-semibold text-slate-900">{formatDateTime(displayData.createdAt || new Date().toISOString()).replace(/\./g, ":")}</span></p>
-                  <p className="uppercase tracking-widest font-medium text-indigo-400 text-xs mt-1">Kepada Yth.</p>
-                  <p className="font-medium uppercase text-sm text-slate-900 leading-none mt-0.5 truncate max-w-full">{displayData.customerName || "UMUM"}</p>
+                <div className="w-[37%] min-w-0 pl-2 text-right text-xs flex flex-col items-end">
+                  <p className="mb-1 text-slate-500 leading-snug w-full">Pekalongan, <span className="font-semibold text-slate-900 whitespace-nowrap">{formatDateTime(displayData.createdAt || new Date().toISOString()).replace(/\./g, ":")}</span></p>
+                  <p className="uppercase tracking-widest font-medium text-indigo-400 text-xs mt-1 whitespace-nowrap">Kepada Yth.</p>
+                  <p className="font-bold uppercase text-sm text-slate-900 leading-snug mt-0.5 whitespace-normal break-words w-full text-right">{displayData.customerName || "UMUM"}</p>
                 </div>
               </div>
               
@@ -571,40 +571,50 @@ export function InvoicePreviewModal({ open, onOpenChange, data, saleId }: Invoic
               </div>
 
               {/* Footer */}
-              <div className="flex justify-between items-start w-full text-sm mt-2 relative z-10">
-                <div className="w-[50%] flex flex-col justify-between">
-                  <div className="bg-linear-to-br from-indigo-50 to-indigo-100/50 rounded-lg p-2 w-11/12 mb-2">
-                    <div className="flex items-center gap-1.5 mb-1">
-                      <div className="w-5 h-5 rounded bg-indigo-200 flex items-center justify-center text-indigo-700 font-medium text-xs">Rp</div>
-                      <p className="text-indigo-900 font-medium text-xs uppercase tracking-wider">Informasi Transfer</p>
+              <div className="flex justify-between items-start gap-4 w-full text-sm mt-3 relative z-10">
+                <div className="w-[53%] min-w-0 flex flex-col justify-between">
+                  <div className="bg-linear-to-br from-indigo-50 to-indigo-100/50 border border-indigo-100/80 rounded-lg p-3 w-full mb-3">
+                    <div className="flex items-center gap-2 mb-2">
+                      <div className="w-5 h-5 rounded bg-indigo-200 flex items-center justify-center text-indigo-700 font-bold text-[11px] shrink-0">Rp</div>
+                      <p className="text-indigo-900 font-bold text-xs uppercase tracking-wide whitespace-nowrap leading-normal">Informasi Transfer</p>
                     </div>
-                    <p className="text-indigo-800 font-medium font-mono tracking-wider mt-0.5 text-xs">{invoiceBankAccount}</p>
-                    <p className="text-indigo-600 text-xs font-medium leading-none mt-1">{invoiceBankName}</p>
+                    <div className="space-y-1">
+                      {invoiceBankAccount
+                        .split(/\s*\|\s*|\r?\n/)
+                        .map((acc) => acc.trim())
+                        .filter(Boolean)
+                        .map((acc, idx) => (
+                          <p key={idx} className="text-indigo-900 font-semibold font-mono tracking-normal text-xs leading-snug break-words">
+                            {acc}
+                          </p>
+                        ))}
+                    </div>
+                    <p className="text-indigo-700 text-xs font-medium leading-snug mt-1.5 break-words">{invoiceBankName}</p>
                     {invoiceNotes && (
-                      <p className="text-slate-600 text-xs mt-1 italic pt-1">Catatan: {invoiceNotes}</p>
+                      <p className="text-slate-600 text-xs mt-1.5 italic pt-1.5 border-t border-indigo-200/60 leading-snug break-words">Catatan: {invoiceNotes}</p>
                     )}
                   </div>
 
-                  <div className="flex text-center w-full justify-between font-medium">
-                    <div className="w-[45%] flex flex-col items-center">
-                      <p className="mb-8 text-slate-500 text-xs">Tanda Terima,</p>
+                  <div className="flex text-center w-full justify-between font-medium pt-1">
+                    <div className="w-[46%] flex flex-col items-center">
+                      <p className="mb-9 text-slate-500 text-xs">Tanda Terima,</p>
                       <div className="w-full mb-0.5"></div>
                       <p className="text-xs text-slate-400 uppercase tracking-widest">Pelanggan</p>
                     </div>
-                    <div className="w-[45%] flex flex-col items-center">
-                      <p className="mb-8 text-slate-500 text-xs">Hormat Kami,</p>
+                    <div className="w-[46%] flex flex-col items-center">
+                      <p className="mb-9 text-slate-500 text-xs">Hormat Kami,</p>
                       <div className="w-full mb-0.5"></div>
                       <p className="text-xs font-medium text-slate-800 uppercase tracking-tight">{appName}</p>
                     </div>
                   </div>
                 </div>
 
-                <div className="w-[45%] rounded-lg overflow-hidden bg-white shadow-xs">
+                <div className="w-[47%] rounded-lg overflow-hidden bg-white shadow-xs">
                   <table className="w-full text-right text-sm border-collapse">
                     <tbody>
                       <tr className="bg-slate-50">
-                        <td className="py-0 px-2 font-semibold text-slate-600 text-xs uppercase tracking-wider w-1/2">Total Kuantitas</td>
-                        <td className="py-0 px-2 font-medium text-slate-800 text-left">
+                        <td className="py-1 px-2.5 font-semibold text-slate-600 text-xs uppercase tracking-wider">Total Kuantitas</td>
+                        <td className="py-1 px-2.5 font-semibold text-slate-800 text-right whitespace-nowrap">
                           {totalYds.toFixed(2)} {(displayData.items?.[0] as any)?.primaryUnit || 'M'} / {totalRolls} Roll
                         </td>
                       </tr>

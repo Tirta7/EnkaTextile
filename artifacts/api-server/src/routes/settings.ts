@@ -4,11 +4,15 @@ import { eq } from "drizzle-orm";
 
 const router = Router();
 
+const PRIVATE_SETTING_KEYS = new Set(["vapid_private_key"]);
+
 router.get("/", async (req, res) => {
   try {
     const settings = await db.select().from(settingsTable);
     const result = settings.reduce((acc, curr) => {
-      acc[curr.key] = curr.value;
+      if (!PRIVATE_SETTING_KEYS.has(curr.key)) {
+        acc[curr.key] = curr.value;
+      }
       return acc;
     }, {} as Record<string, string>);
     
@@ -122,6 +126,7 @@ router.post("/bulk", async (req, res) => {
     const settings: Record<string, string> = req.body;
     
     for (const [key, value] of Object.entries(settings)) {
+      if (PRIVATE_SETTING_KEYS.has(key)) continue;
       const existing = await db.select().from(settingsTable).where(eq(settingsTable.key, key));
       if (existing.length > 0) {
         await db.update(settingsTable).set({ value, updatedAt: new Date() }).where(eq(settingsTable.key, key));

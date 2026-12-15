@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from "express";
-import { pushService } from "../lib/push";
+import { pushService, ensureVapidKeys } from "../lib/push";
 import crypto from "crypto";
 
 const router = Router();
@@ -28,13 +28,17 @@ function cleanExpiredOtp() {
 }
 // ─────────────────────────────────────────────────────────────────────────────
 
-router.get("/vapid-public-key", (req: Request, res: Response) => {
-  const key = process.env.VAPID_PUBLIC_KEY;
-  if (!key) {
-    res.status(500).json({ error: "VAPID_PUBLIC_KEY is not configured" });
-    return;
+router.get("/vapid-public-key", async (req: Request, res: Response) => {
+  try {
+    const { publicKey } = await ensureVapidKeys();
+    if (!publicKey) {
+      res.status(500).json({ error: "VAPID_PUBLIC_KEY is not configured" });
+      return;
+    }
+    res.json({ publicKey });
+  } catch (error) {
+    res.status(500).json({ error: "Gagal mengambil VAPID Public Key" });
   }
-  res.json({ publicKey: key });
 });
 
 router.post("/subscribe", async (req: Request, res: Response) => {

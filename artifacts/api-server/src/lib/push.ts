@@ -4,15 +4,80 @@ import { pushSubscriptionsTable, usersTable, settingsTable } from "@workspace/db
 import { eq, inArray } from "drizzle-orm";
 import { logger } from "./logger";
 
-// Inisialisasi VAPID
-const publicVapidKey = process.env.VAPID_PUBLIC_KEY || "";
-const privateVapidKey = process.env.VAPID_PRIVATE_KEY || "";
-const vapidSubject = process.env.VAPID_SUBJECT || "mailto:admin@vocpos.com";
+// Inisialisasi VAPID (Otomatis dari .env / docker.env, atau auto-generate & simpan permanen di PostgreSQL)
+let cachedVapidPublicKey = (process.env.VAPID_PUBLIC_KEY || "").trim();
+let cachedVapidPrivateKey = (process.env.VAPID_PRIVATE_KEY || "").trim();
+const vapidSubject = (process.env.VAPID_SUBJECT || "mailto:owner@vocpos.com").trim();
+let vapidInitialized = false;
 
-if (publicVapidKey && privateVapidKey) {
-  webpush.setVapidDetails(vapidSubject, publicVapidKey, privateVapidKey);
-} else {
-  logger.warn("VAPID Keys belum dikonfigurasi di .env");
+if (cachedVapidPublicKey && cachedVapidPrivateKey) {
+  webpush.setVapidDetails(vapidSubject, cachedVapidPublicKey, cachedVapidPrivateKey);
+  vapidInitialized = true;
+}
+
+export async function ensureVapidKeys(): Promise<{ publicKey: string; privateKey: string }> {
+  if (vapidInitialized && cachedVapidPublicKey && cachedVapidPrivateKey) {
+    return { publicKey: cachedVapidPublicKey, privateKey: cachedVapidPrivateKey };
+  }
+
+  // 1. Cek env variable (jika di-set di .env / docker.env)
+  const envPub = (process.env.VAPID_PUBLIC_KEY || "").trim();
+  const envPriv = (process.env.VAPID_PRIVATE_KEY || "").trim();
+  if (envPub && envPriv) {
+    cachedVapidPublicKey = envPub;
+    cachedVapidPrivateKey = envPriv;
+    webpush.setVapidDetails(vapidSubject, cachedVapidPublicKey, cachedVapidPrivateKey);
+    vapidInitialized = true;
+    return { publicKey: cachedVapidPublicKey, privateKey: cachedVapidPrivateKey };
+  }
+
+  // 2. Jika belum ada di docker.env, ambil atau auto-generate permanen di PostgreSQL settingsTable
+  try {
+    const existingPub = await db.select().from(settingsTable).where(eq(settingsTable.key, "vapid_public_key")).limit(1);
+    const existingPriv = await db.select().from(settingsTable).where(eq(settingsTable.key, "vapid_private_key")).limit(1);
+
+    if (existingPub.length > 0 && existingPriv.length > 0 && existingPub[0].value?.trim() && existingPriv[0].value?.trim()) {
+      cachedVapidPublicKey = existingPub[0].value.trim();
+      cachedVapidPrivateKey = existingPriv[0].value.trim();
+    } else {
+      const generated = webpush.generateVAPIDKeys();
+      cachedVapidPublicKey = generated.publicKey;
+      cachedVapidPrivateKey = generated.privateKey;
+
+      await db
+        .insert(settingsTable)
+        .values({
+          key: "vapid_public_key",
+          value: cachedVapidPublicKey,
+          description: "Auto-generated Web Push VAPID Public Key",
+        })
+        .onConflictDoUpdate({
+          target: settingsTable.key,
+          set: { value: cachedVapidPublicKey, updatedAt: new Date() },
+        });
+
+      await db
+        .insert(settingsTable)
+        .values({
+          key: "vapid_private_key",
+          value: cachedVapidPrivateKey,
+          description: "Auto-generated Web Push VAPID Private Key",
+        })
+        .onConflictDoUpdate({
+          target: settingsTable.key,
+          set: { value: cachedVapidPrivateKey, updatedAt: new Date() },
+        });
+
+      logger.info("Auto-generated & persisted Web Push VAPID keys in PostgreSQL");
+    }
+
+    webpush.setVapidDetails(vapidSubject, cachedVapidPublicKey, cachedVapidPrivateKey);
+    vapidInitialized = true;
+    return { publicKey: cachedVapidPublicKey, privateKey: cachedVapidPrivateKey };
+  } catch (err) {
+    logger.error(err, "Gagal inisialisasi VAPID keys dari database");
+    return { publicKey: cachedVapidPublicKey, privateKey: cachedVapidPrivateKey };
+  }
 }
 
 export const pushService = {
@@ -49,6 +114,7 @@ export const pushService = {
 
   async sendNotificationToAdmins(title: string, body: string, url: string = "/") {
     try {
+      await ensureVapidKeys();
       // Dapatkan semua admin
       const admins = await db.select().from(usersTable).where(eq(usersTable.role, "admin"));
       const adminIds = admins.map((a) => a.id);
@@ -117,6 +183,7 @@ export const pushService = {
    */
   async sendReturnOtpNotification(otp: string, remainingMin: number, isReuse: boolean): Promise<boolean> {
     try {
+      await ensureVapidKeys();
       const admins = await db.select().from(usersTable).where(eq(usersTable.role, "admin"));
       const adminIds = admins.map((a) => a.id);
 
@@ -186,6 +253,7 @@ export const pushService = {
    */
   async sendLicenseExpiryNotification(daysLeft: number, storeName: string): Promise<boolean> {
     try {
+      await ensureVapidKeys();
       const admins = await db.select().from(usersTable).where(eq(usersTable.role, "admin"));
       const adminIds = admins.map((a) => a.id);
       if (adminIds.length === 0) return false;

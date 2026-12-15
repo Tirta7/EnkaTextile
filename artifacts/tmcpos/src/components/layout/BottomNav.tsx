@@ -6,7 +6,7 @@ export function BottomNav() {
   const [location] = useLocation();
 
   const navItems = [
-    { name: "Beranda",    href: "/",          icon: Home },
+    { name: "Beranda",    href: "/",           icon: Home },
     { name: "Retur",      href: "/retur",      icon: RefreshCcw },
     { name: "Penjualan",  href: "/penjualan",  icon: Receipt,   isPrimary: true },
     { name: "Laporan",    href: "/laporan",    icon: BarChart3 },
@@ -15,78 +15,72 @@ export function BottomNav() {
 
   return (
     <nav
+      aria-label="Navigasi Utama"
       className={cn(
-        "md:hidden flex-none w-full z-40",
-        "bg-white/95 backdrop-blur-xl",
-        "border-t border-slate-100",
-        // safe area bottom iOS
-        "pb-[env(safe-area-inset-bottom)]"
+        "ios-bottom-nav md:hidden fixed bottom-0 left-0 right-0 w-full z-40",
+        "bg-white/92",
+        "border-t border-slate-200/80",
+        "shadow-[0_-4px_24px_rgba(15,23,42,0.06)]",
+        "select-none touch-manipulation"
       )}
     >
-      <div className="flex items-stretch justify-around h-[56px]">
+      <div className="grid grid-cols-5 items-center h-[54px] max-w-lg mx-auto px-1.5 pt-0.5">
         {navItems.map((item) => {
           const isActive =
             location === item.href ||
             (item.href !== "/" && location.startsWith(item.href));
 
           return (
-            <Link key={item.name} href={item.href}>
+            <Link key={item.name} href={item.href} className="block w-full h-full">
               <div
                 className={cn(
                   "relative flex flex-col items-center justify-center gap-0.5",
-                  "w-full h-full px-1 cursor-pointer select-none",
-                  "transition-all duration-200 active:opacity-70",
-                  // touch feedback
-                  "tap-highlight-transparent"
+                  "w-full h-full cursor-pointer",
+                  "transition-transform duration-150 active:scale-90"
                 )}
               >
-                {/* Active indicator bar di atas */}
-                <span
-                  className={cn(
-                    "absolute top-0 left-1/2 -translate-x-1/2 h-0.5 rounded-b-full transition-all duration-300",
-                    isActive
-                      ? item.isPrimary
-                        ? "w-8 bg-violet-600"
-                        : "w-6 bg-violet-500"
-                      : "w-0 bg-transparent"
-                  )}
-                />
+                {/* Subtle iOS active top pill */}
+                {!item.isPrimary && (
+                  <span
+                    className={cn(
+                      "absolute top-0 left-1/2 -translate-x-1/2 h-[2.5px] rounded-b-full transition-all duration-300",
+                      isActive ? "w-7 bg-violet-600" : "w-0 bg-transparent"
+                    )}
+                  />
+                )}
 
                 {/* Icon container */}
                 <div
                   className={cn(
-                    "flex items-center justify-center rounded-xl transition-all duration-200",
+                    "flex items-center justify-center transition-all duration-200",
                     item.isPrimary
                       ? cn(
-                          "w-10 h-10",
+                          "w-11 h-8 rounded-2xl",
                           isActive
-                            ? "bg-violet-600 text-white"
-                            : "bg-violet-50 text-violet-600"
+                            ? "bg-gradient-to-br from-violet-600 to-indigo-600 text-white shadow-md shadow-violet-500/30"
+                            : "bg-violet-50 text-violet-600 border border-violet-100/90"
                         )
                       : cn(
-                          "w-8 h-8",
+                          "w-8 h-7 rounded-xl",
                           isActive
                             ? "text-violet-600"
-                            : "text-muted-foreground"
+                            : "text-slate-400"
                         )
                   )}
                 >
                   <item.icon
-                    className={cn(
-                      "transition-all duration-200",
-                      item.isPrimary ? "h-5 w-5" : "h-5 w-5"
-                    )}
-                    strokeWidth={isActive ? 2.5 : 1.8}
+                    className="h-[20px] w-[20px] transition-all duration-200"
+                    strokeWidth={isActive ? 2.35 : 1.75}
                   />
                 </div>
 
                 {/* Label */}
                 <span
                   className={cn(
-                    "text-[9px] font-semibold tracking-tight leading-none transition-colors duration-200",
+                    "text-[10px] tracking-[-0.01em] leading-none transition-colors duration-200",
                     isActive
-                      ? "text-violet-600"
-                      : "text-muted-foreground"
+                      ? "font-bold text-violet-600"
+                      : "font-medium text-slate-500"
                   )}
                 >
                   {item.name}
@@ -99,4 +93,3 @@ export function BottomNav() {
     </nav>
   );
 }
-

@@ -8,7 +8,7 @@ import { formatRupiah, formatDate, formatDateTime } from "@/lib/utils";
 import { useSettings } from "@/hooks/useSettings";
 import { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import * as htmlToImage from "html-to-image";
-import { Printer, Loader2, QrCode, Download, RefreshCcw, CornerDownRight, ShieldCheck, Clock, Bell } from "lucide-react";
+import { Printer, Loader2, QrCode, Download, RefreshCcw, CornerDownRight, ShieldCheck, Clock, Bell, X, ZoomIn, ZoomOut } from "lucide-react";
 import React from "react";
 import { useGetSale, getGetSaleQueryKey, useListProducts, getListProductsQueryKey, useGetProductRolls, getGetProductRollsQueryKey, useListCategories, getListCategoriesQueryKey, useCreateReturn, getListSalesQueryKey } from "@workspace/api-client-react";
 import { OtpDialog } from "./OtpDialog";
@@ -65,8 +65,13 @@ export function InvoicePreviewModal({ open, onOpenChange, data, saleId }: Invoic
   
   const containerRef = useRef<HTMLDivElement>(null);
   const invoiceRef = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(1);
+  const [scale, setScale] = useState(() =>
+    typeof window !== "undefined" && window.innerWidth < 832
+      ? Math.min(1, Math.max(0.32, (window.innerWidth - 24) / 800))
+      : 1
+  );
   const [scaledHeight, setScaledHeight] = useState<number | 'auto'>('auto');
+  const [isZoomed, setIsZoomed] = useState(false);
 
   // Exchange Dialog State
   const [exchangeOpen, setExchangeOpen] = useState(false);
@@ -116,39 +121,52 @@ export function InvoicePreviewModal({ open, onOpenChange, data, saleId }: Invoic
   });
 
   useEffect(() => {
-    if (!open) return;
-    
+    if (!open) {
+      setIsZoomed(false);
+      return;
+    }
+
     const updateDimensions = () => {
       if (containerRef.current && invoiceRef.current) {
-        const containerWidth = containerRef.current.clientWidth;
+        const computed = window.getComputedStyle(containerRef.current);
+        const padX =
+          parseFloat(computed.paddingLeft || "0") +
+          parseFloat(computed.paddingRight || "0");
+        const availableWidth = Math.max(
+          240,
+          containerRef.current.clientWidth - padX
+        );
         const invoiceWidth = 800;
-        if (containerWidth > 0 && containerWidth < invoiceWidth) {
-          // Limit minimum scale so it stays readable on mobile and allows scrolling
-          const minScale = window.innerWidth < 640 ? 0.8 : 0.5;
-          const newScale = Math.max(containerWidth / invoiceWidth, minScale);
-          setScale(newScale);
-          setScaledHeight(invoiceRef.current.offsetHeight * newScale);
+
+        if (availableWidth < invoiceWidth) {
+          const fitScale = availableWidth / invoiceWidth;
+          const nextScale = isZoomed ? Math.max(fitScale, 0.85) : fitScale;
+          setScale(nextScale);
+          setScaledHeight(Math.ceil(invoiceRef.current.offsetHeight * nextScale));
         } else {
           setScale(1);
-          setScaledHeight('auto');
+          setScaledHeight("auto");
         }
       }
     };
 
-    const timeoutId = setTimeout(updateDimensions, 50);
+    updateDimensions();
+    const timeoutId1 = setTimeout(updateDimensions, 60);
+    const timeoutId2 = setTimeout(updateDimensions, 220);
     const resizeObserver = new ResizeObserver(() => updateDimensions());
-    
+
     if (invoiceRef.current) resizeObserver.observe(invoiceRef.current);
     if (containerRef.current) resizeObserver.observe(containerRef.current);
-    
-    window.addEventListener('resize', updateDimensions);
-    
+
+    window.addEventListener("resize", updateDimensions);
+
     return () => {
-      clearTimeout(timeoutId);
-      window.removeEventListener('resize', updateDimensions);
+      clearTimeout(timeoutId1);
+      clearTimeout(timeoutId2);
+      window.removeEventListener("resize", updateDimensions);
       resizeObserver.disconnect();
     };
-  }, [open, displayData]);
+  }, [open, displayData, isZoomed]);
 
   const appName = (settings?.["app_name"] || "ENKA TEXTILE").replace(/ENKATEXTILE/gi, "ENKA TEXTILE").replace(/EnkaTextile/gi, "ENKA TEXTILE");
   const appAddress = settings?.["app_address"] || "Jl. Raya Jrebengkembang, Kedolon Gang Griya Azzahra, Karangdadap Kab. Pekalongan";
@@ -177,6 +195,7 @@ export function InvoicePreviewModal({ open, onOpenChange, data, saleId }: Invoic
         #print-container-temp * { color: #000 !important; background: transparent !important; box-shadow: none !important; border-radius: 0 !important; }
         #print-container-temp .border, #print-container-temp .border-[1.5px] { border: none !important; }
         #print-container-temp .border-b, #print-container-temp .border-b-2, #print-container-temp .border-t { border-color: #000 !important; }
+        #print-container-temp #printable-invoice { transform: none !important; width: 100% !important; }
         #print-container-temp .lunas-stamp { border: 2px solid #000 !important; }
         #print-container-temp .lunas-watermark { display: none !important; }
         #print-container-temp .no-print { display: none !important; }
@@ -364,23 +383,44 @@ export function InvoicePreviewModal({ open, onOpenChange, data, saleId }: Invoic
           <DrawerTitle className="sr-only">Preview Invoice</DrawerTitle>
           <DrawerDescription className="sr-only">Preview of your invoice</DrawerDescription>
           {/* ── Gradient Header ── */}
-          <div className="sticky top-0 z-50 bg-gradient-to-r from-violet-600 via-violet-500 to-indigo-600 px-5 py-3.5 flex flex-col sm:flex-row gap-3 sm:gap-0 justify-between items-center">
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-xl bg-white/20 backdrop-blur flex items-center justify-center shrink-0">
-                <Printer className="w-4 h-4 text-white" strokeWidth={1.5} />
+          <div className="sticky top-0 z-50 bg-gradient-to-r from-violet-600 via-violet-500 to-indigo-600 px-4 sm:px-5 py-3 flex flex-col sm:flex-row gap-2.5 sm:gap-0 justify-between sm:items-center shrink-0">
+            <div className="flex items-center justify-between w-full sm:w-auto gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-white/20 backdrop-blur flex items-center justify-center shrink-0">
+                  <Printer className="w-4 h-4 text-white" strokeWidth={1.5} />
+                </div>
+                <div className="min-w-0">
+                  <h2 className="text-base font-bold text-white leading-tight truncate">Preview Invoice</h2>
+                  {displayData?.invoiceNumber && (
+                    <p className="text-[11px] text-violet-200 font-mono truncate">{displayData.invoiceNumber}</p>
+                  )}
+                </div>
               </div>
-              <div>
-                <h2 className="text-base font-bold text-white leading-tight">Preview Invoice</h2>
-                {displayData?.invoiceNumber && (
-                  <p className="text-[11px] text-violet-200 font-mono">{displayData.invoiceNumber}</p>
-                )}
+              <div className="flex items-center gap-1.5 sm:hidden shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsZoomed((z) => !z)}
+                  className="w-8 h-8 rounded-full bg-white/20 active:scale-90 flex items-center justify-center text-white"
+                  title={isZoomed ? "Pas Layar" : "Perbesar"}
+                  aria-label={isZoomed ? "Pas Layar" : "Perbesar"}
+                >
+                  {isZoomed ? <ZoomOut className="w-4 h-4" /> : <ZoomIn className="w-4 h-4" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenChange(false)}
+                  className="w-8 h-8 rounded-full bg-white/20 active:scale-90 flex items-center justify-center text-white"
+                  aria-label="Tutup"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
             </div>
             <div className="flex gap-2 w-full sm:w-auto justify-end">
               <Button
                 onClick={handleDownloadJPG}
                 disabled={isDownloading}
-                className="h-9 rounded-xl bg-white/20 hover:bg-white/30 text-white border border-white/30 backdrop-blur text-xs font-semibold px-3"
+                className="flex-1 sm:flex-initial h-9 rounded-xl bg-white/20 hover:bg-white/30 text-white border border-white/30 backdrop-blur text-xs font-semibold px-3"
               >
                 {isDownloading ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : <Download className="w-3.5 h-3.5 mr-1.5" />}
                 Download JPG
@@ -388,15 +428,28 @@ export function InvoicePreviewModal({ open, onOpenChange, data, saleId }: Invoic
               <Button
                 onClick={handlePrint}
                 autoFocus
-                className="h-9 rounded-xl bg-white text-violet-700 hover:bg-violet-50 font-bold text-xs px-4 shadow-sm"
+                className="flex-1 sm:flex-initial h-9 rounded-xl bg-white text-violet-700 hover:bg-violet-50 font-bold text-xs px-4 shadow-sm"
               >
                 <Printer className="w-3.5 h-3.5 mr-1.5" /> Cetak Sekarang
               </Button>
             </div>
           </div>
           
-          <div ref={containerRef} className="flex-1 p-2 overflow-y-auto overflow-x-auto w-full pb-24 flex justify-center">
-            <div style={{ width: scale === 1 ? 'auto' : `${800 * scale}px`, height: scaledHeight === 'auto' ? 'auto' : `${scaledHeight}px`, flexShrink: 0 }}>
+          <div
+            ref={containerRef}
+            data-vaul-no-drag=""
+            className={`flex-1 px-2.5 sm:px-4 py-3 overflow-y-auto overscroll-contain bg-slate-100/70 w-full pb-10 flex items-start ${
+              isZoomed ? "overflow-x-auto justify-start" : "overflow-x-hidden justify-center"
+            }`}
+            style={{ WebkitOverflowScrolling: "touch" }}
+          >
+            <div
+              className="rounded-xl bg-white shadow-sm border border-slate-200/80 overflow-hidden shrink-0"
+              style={{
+                width: scale === 1 ? "800px" : `${Math.floor(800 * scale)}px`,
+                height: scaledHeight === "auto" ? "auto" : `${scaledHeight}px`,
+              }}
+            >
               <div id="printable-invoice" ref={invoiceRef} className="p-4 text-slate-800 bg-white origin-top-left" style={{ fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif", width: '800px', transform: `scale(${scale})` }}>
               {isLoading && !data ? (
               <div className="flex justify-center items-center h-full pt-12">

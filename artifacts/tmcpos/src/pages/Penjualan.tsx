@@ -152,9 +152,23 @@ function SaleItemRow({ item, index, products, categories, updateItem, updateItem
   const totalPages = Math.ceil(searchFilteredRolls.length / itemsPerPage);
 
   return (
-    <div className="flex flex-col md:grid md:grid-cols-12 gap-2 md:items-end p-3 bg-muted/30 rounded-lg">
+    <div className="flex flex-col md:grid md:grid-cols-12 gap-2.5 md:gap-2 md:items-end p-3.5 md:p-3 bg-white md:bg-muted/30 border border-slate-200/80 md:border-transparent rounded-2xl md:rounded-lg shadow-2xs md:shadow-none">
+      {/* Mobile Item Card Header */}
+      <div className="flex md:hidden items-center justify-between pb-2 border-b border-slate-100">
+        <span className="text-[11px] font-bold uppercase tracking-wider text-violet-600 bg-violet-50 px-2.5 py-0.5 rounded-full">
+          Item #{index + 1}
+        </span>
+        <button
+          type="button"
+          onClick={() => removeItem(index)}
+          className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600 bg-rose-50 active:scale-95 px-2.5 py-1 rounded-lg transition-transform"
+        >
+          <Trash2 className="h-3.5 w-3.5" /> Hapus
+        </button>
+      </div>
+
       <div className="md:col-span-2">
-        <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">Kategori</label>
+        <label className="text-xs font-semibold text-slate-600 md:text-muted-foreground mb-1 block">Kategori</label>
         <Combobox 
           items={[
             { value: "all", label: "Semua Kategori" },
@@ -162,13 +176,13 @@ function SaleItemRow({ item, index, products, categories, updateItem, updateItem
           ]}
           value={selectedCategoryId}
           onValueChange={setSelectedCategoryId}
-          placeholder="Semua"
+          placeholder="Semua Kategori"
           searchPlaceholder="Cari kategori..."
-          className="h-12"
+          className="h-11 md:h-12"
         />
       </div>
       <div className="md:col-span-2">
-        <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">Barang</label>
+        <label className="text-xs font-semibold text-slate-600 md:text-muted-foreground mb-1 block">Barang</label>
         <Combobox
           items={filteredProducts?.map((p: any) => ({ 
             value: p.id.toString(), 
@@ -178,17 +192,17 @@ function SaleItemRow({ item, index, products, categories, updateItem, updateItem
           onValueChange={(v) => updateItem(index, "productId", parseInt(v))}
           placeholder="Pilih barang"
           searchPlaceholder="Cari barang..."
-          className="h-12"
+          className="h-11 md:h-12"
         />
       </div>
       <div className="md:col-span-2">
-        <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">Roll (Stiker)</label>
+        <label className="text-xs font-semibold text-slate-600 md:text-muted-foreground mb-1 block">Roll (Stiker)</label>
         <Dialog open={isRollModalOpen} onOpenChange={setIsRollModalOpen}>
           <DialogTrigger asChild>
               <Button 
                 type="button" 
                 variant="outline" 
-                className="w-full h-12 justify-between font-normal px-3 bg-white" 
+                className="w-full h-11 md:h-12 rounded-xl md:rounded-md justify-between font-normal px-3 bg-white border-slate-200" 
                 disabled={!item.productId}
               >
               <span className="truncate">
@@ -346,66 +360,72 @@ function SaleItemRow({ item, index, products, categories, updateItem, updateItem
           </DialogContent>
         </Dialog>
       </div>
-      <div className="md:col-span-1">
-        <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">Satuan</label>
-        <Combobox
-          items={[
-            {
-              value: "meter",
-              label: (item.primaryUnit?.trim() || "Satuan Utama") + (item.primaryUnit && item.secondaryUnit && item.primaryUnit === item.secondaryUnit ? " (Potongan)" : "")
-            },
-            {
-              value: "roll",
-              label: (item.secondaryUnit?.trim() || "Satuan Grosir") + (item.primaryUnit && item.secondaryUnit && item.primaryUnit === item.secondaryUnit ? " (Gulungan)" : "")
+      <div className="grid grid-cols-2 md:contents gap-2.5">
+        <div className="md:col-span-1">
+          <label className="text-xs font-semibold text-slate-600 md:text-muted-foreground mb-1 block">Satuan</label>
+          <Combobox
+            items={[
+              {
+                value: "meter",
+                label: (item.primaryUnit?.trim() || "Satuan Utama") + (item.primaryUnit && item.secondaryUnit && item.primaryUnit === item.secondaryUnit ? " (Potongan)" : "")
+              },
+              {
+                value: "roll",
+                label: (item.secondaryUnit?.trim() || "Satuan Grosir") + (item.primaryUnit && item.secondaryUnit && item.primaryUnit === item.secondaryUnit ? " (Gulungan)" : "")
+              }
+            ]}
+            value={item.unit}
+            onValueChange={(v) => updateItem(index, "unit", v)}
+            disabled={!!item.rollId}
+            placeholder="Pilih"
+            searchPlaceholder="Cari satuan..."
+            className="h-11 md:h-12 font-medium"
+          />
+        </div>
+        <div className="md:col-span-1">
+          <label className="text-xs font-semibold text-slate-600 md:text-muted-foreground mb-1 block truncate">{item.unit === "meter" ? `Jml (${item.primaryUnit?.toLowerCase() || "satuan"})` : `Jml (${item.secondaryUnit?.toLowerCase() || "satuan"})`}</label>
+          <Input 
+            className={`h-11 md:h-12 rounded-xl md:rounded-md text-center text-base md:text-lg font-semibold bg-white border-slate-200 ${item.unit === "roll" && item.targetLength && maxRolls === 0 ? "border-destructive bg-destructive/10 text-destructive" : ""} ${item.selectedRolls && item.selectedRolls.length > 0 ? "bg-slate-100 cursor-not-allowed" : ""}`} 
+            type="number" inputMode="decimal" step="any" min={0} max={maxRolls} 
+            value={
+              // Saat Pilih Spesifik Barcode aktif → tampilkan total panjang (meters), bukan jumlah roll
+              (item.selectedRolls && item.selectedRolls.length > 0)
+                ? item.meters
+                : item.unit === "meter" ? item.meters : item.rolls
             }
-          ]}
-          value={item.unit}
-          onValueChange={(v) => updateItem(index, "unit", v)}
-          disabled={!!item.rollId}
-          placeholder="Pilih"
-          searchPlaceholder="Cari satuan..."
-          className="h-12 font-medium"
-        />
+            onChange={e => {
+              // Jika selectedRolls aktif, input terkunci — tolak perubahan
+              if (item.selectedRolls && item.selectedRolls.length > 0) return;
+              let val: number | "" = e.target.value === "" ? "" : parseFloat(e.target.value);
+              if (item.unit === "roll" && maxRolls !== undefined && typeof val === "number" && val > maxRolls) {
+                val = maxRolls;
+              }
+              updateItem(index, item.unit === "meter" ? "meters" : "rolls", val);
+            }} 
+            readOnly={!!(item.selectedRolls && item.selectedRolls.length > 0)}
+            disabled={(item.unit === "meter" && !!item.rollId) || (item.unit === "roll" && !!item.rollId) || (item.unit === "roll" && !!item.targetLength && maxRolls === 0)} 
+          />
+          {item.selectedRolls && item.selectedRolls.length > 0 && (
+            <p className="text-[10px] text-slate-400 mt-1">{item.selectedRolls.length} roll • {item.meters} {item.primaryUnit || 'unit'}</p>
+          )}
+          {item.unit === "roll" && item.targetLength && maxRolls === 0 && (
+            <p className="text-[10px] text-destructive mt-1">Stok habis dipakai baris lain</p>
+          )}
+        </div>
       </div>
-      <div className="md:col-span-1">
-        <label className="text-xs font-semibold text-muted-foreground mb-1.5 block truncate">{item.unit === "meter" ? `Jml (${item.primaryUnit?.toLowerCase() || "satuan"})` : `Jml (${item.secondaryUnit?.toLowerCase() || "satuan"})`}</label>
-        <Input 
-          className={`h-12 text-center text-lg font-medium ${item.unit === "roll" && item.targetLength && maxRolls === 0 ? "border-destructive bg-destructive/10 text-destructive" : ""} ${item.selectedRolls && item.selectedRolls.length > 0 ? "bg-muted/50 cursor-not-allowed" : ""}`} 
-          type="number" step="any" min={0} max={maxRolls} 
-          value={
-            // Saat Pilih Spesifik Barcode aktif → tampilkan total panjang (meters), bukan jumlah roll
-            (item.selectedRolls && item.selectedRolls.length > 0)
-              ? item.meters
-              : item.unit === "meter" ? item.meters : item.rolls
-          }
-          onChange={e => {
-            // Jika selectedRolls aktif, input terkunci — tolak perubahan
-            if (item.selectedRolls && item.selectedRolls.length > 0) return;
-            let val: number | "" = e.target.value === "" ? "" : parseFloat(e.target.value);
-            if (item.unit === "roll" && maxRolls !== undefined && typeof val === "number" && val > maxRolls) {
-              val = maxRolls;
-            }
-            updateItem(index, item.unit === "meter" ? "meters" : "rolls", val);
-          }} 
-          readOnly={!!(item.selectedRolls && item.selectedRolls.length > 0)}
-          disabled={(item.unit === "meter" && !!item.rollId) || (item.unit === "roll" && !!item.rollId) || (item.unit === "roll" && !!item.targetLength && maxRolls === 0)} 
-        />
-        {item.selectedRolls && item.selectedRolls.length > 0 && (
-          <p className="text-[10px] text-slate-400 mt-1">{item.selectedRolls.length} roll • {item.meters} {item.primaryUnit || 'unit'} total</p>
-        )}
-        {item.unit === "roll" && item.targetLength && maxRolls === 0 && (
-          <p className="text-[10px] text-destructive mt-1">Stok habis dipakai baris lain</p>
-        )}
+
+      <div className="grid grid-cols-2 md:contents gap-2.5">
+        <div className="md:col-span-2">
+          <label className="text-xs font-semibold text-slate-600 md:text-muted-foreground mb-1 block">Harga/satuan</label>
+          <Input className="h-11 md:h-12 rounded-xl md:rounded-md font-semibold text-base bg-white border-slate-200" type="number" inputMode="numeric" step="any" min={0} value={item.pricePerUnit} onChange={e => updateItem(index, "pricePerUnit", e.target.value === "" ? "" : parseFloat(e.target.value))} />
+        </div>
+        <div className="md:col-span-1">
+          <label className="text-xs font-semibold text-slate-600 md:text-muted-foreground mb-1 block">Subtotal</label>
+          <div className="h-11 md:h-12 flex items-center text-sm md:text-base font-black text-violet-900 bg-violet-50/70 md:bg-muted/50 px-3 rounded-xl md:rounded-md border border-violet-100 md:border-transparent truncate">{formatRupiah(item.subtotal)}</div>
+        </div>
       </div>
-      <div className="md:col-span-2">
-        <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">Harga/satuan</label>
-        <Input className="h-12 font-medium text-base" type="number" step="any" min={0} value={item.pricePerUnit} onChange={e => updateItem(index, "pricePerUnit", e.target.value === "" ? "" : parseFloat(e.target.value))} />
-      </div>
-      <div className="md:col-span-1">
-        <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">Subtotal</label>
-        <div className="h-12 flex items-center text-base font-bold bg-muted/50 px-3 rounded-md border border-transparent">{formatRupiah(item.subtotal)}</div>
-      </div>
-      <div className="md:col-span-1 flex justify-end md:justify-center mt-2 md:mt-0">
+
+      <div className="hidden md:flex md:col-span-1 justify-center">
         <Button type="button" variant="ghost" size="icon" className="h-12 w-12 hover:bg-destructive/10 hover:text-destructive transition-colors" onClick={() => removeItem(index)}><Trash2 className="h-5 w-5 text-destructive" /></Button>
       </div>
     </div>
@@ -871,16 +891,16 @@ export default function Penjualan() {
     <div className="flex flex-col h-full w-full relative">
       
       {/* ── Static Top Strip: judul + tab + filter + summary ── */}
-      <div className="flex-none space-y-2 pb-2">
+      <div className="flex-none space-y-2.5 pb-2">
         {/* SINGLE ROW HEADER */}
-        <div className="flex flex-col xl:flex-row xl:items-center gap-3 justify-between border-b border-slate-100 pb-2">
-          <div className="flex items-center gap-4 flex-wrap">
-            <div className="shrink-0 mr-2">
+        <div className="flex flex-col xl:flex-row xl:items-center gap-2.5 justify-between md:border-b md:border-slate-100 md:pb-2">
+          <div className="flex items-center gap-3 md:gap-4 flex-wrap w-full xl:w-auto">
+            <div className="hidden md:block shrink-0 mr-2">
               <h1 className="text-xl font-bold tracking-tight text-slate-900 leading-tight">Aktivitas</h1>
               <p className="text-[11px] text-slate-400">Riwayat penjualan</p>
             </div>
             
-            <div className="flex h-9 w-fit justify-start rounded-xl bg-slate-100 p-1 gap-1 overflow-x-auto hide-scrollbar">
+            <div className="flex h-9 w-full md:w-fit justify-start rounded-xl bg-slate-200/70 md:bg-slate-100 p-1 gap-1 overflow-x-auto hide-scrollbar">
               {["Semua", "Lunas", "Kredit", "Partial", "Draft", "Dibatalkan"].map(tab => {
                 const isActive = activeTab === tab;
                 let activeColor = "text-violet-700";
@@ -902,123 +922,259 @@ export default function Penjualan() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
-            <div className="relative">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3 w-3 text-slate-400" />
-              <Input 
-                placeholder="Cari nota / pelanggan..." 
-                className="pl-7 w-48 h-8 rounded-lg border-slate-200 bg-slate-50 text-xs focus-visible:ring-violet-500"
-                value={search} 
-                onChange={e => { setSearch(e.target.value); setCurrentPage(1); }} 
+          <div className="flex flex-col md:flex-row md:items-center gap-2 w-full xl:w-auto">
+            {/* Row 1 Mobile: Search + Date Filter sejajar rapi */}
+            <div className="flex items-center gap-2 w-full md:w-auto">
+              <div className="relative flex-1 md:flex-none">
+                <Search className="absolute left-3 md:left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 md:h-3 md:w-3 text-slate-400" />
+                <Input 
+                  placeholder="Cari nota / pelanggan..." 
+                  className="pl-8 md:pl-7 w-full md:w-48 h-10 md:h-8 rounded-xl md:rounded-lg border-slate-200 bg-white md:bg-slate-50 text-xs focus-visible:ring-violet-500 shadow-2xs md:shadow-none"
+                  value={search} 
+                  onChange={e => { setSearch(e.target.value); setCurrentPage(1); }} 
+                />
+              </div>
+              <DateRangeFilter
+                className="h-10 md:h-8 w-auto rounded-xl md:rounded-lg px-3 text-xs"
+                onFilter={(from, to) => { setDateFrom(from); setDateTo(to); }}
               />
             </div>
-            <DateRangeFilter onFilter={(from, to) => { setDateFrom(from); setDateTo(to); }} />
-            <Button
-              variant="outline"
-              className="h-8 rounded-lg text-xs font-semibold px-3 border-emerald-200 text-emerald-700 hover:bg-emerald-50"
-              disabled={isExporting}
-              onClick={async () => {
-                setIsExporting(true);
-                try {
-                  const params = new URLSearchParams();
-                  if (dateFrom) params.set("startDate", dateFrom);
-                  if (dateTo) params.set("endDate", dateTo);
-                  const url = `/api/sales/export${params.toString() ? '?' + params.toString() : ''}`;
-                  const res = await fetch(url, { credentials: "include" });
-                  if (!res.ok) throw new Error("Export gagal");
-                  const blob = await res.blob();
-                  const a = document.createElement("a");
-                  a.href = URL.createObjectURL(blob);
-                  const cd = res.headers.get("Content-Disposition") || "";
-                  const match = cd.match(/filename="?([^"]+)"?/);
-                  a.download = match ? match[1] : "Penjualan.xlsx";
-                  a.click();
-                  URL.revokeObjectURL(a.href);
-                } catch {
-                  alert("Gagal mengexport data penjualan");
-                } finally {
-                  setIsExporting(false);
-                }
-              }}
-            >
-              {isExporting
-                ? <span className="h-3.5 w-3.5 mr-1.5 rounded-full border-2 border-emerald-600 border-t-transparent animate-spin inline-block" />
-                : <Download className="mr-1.5 h-3.5 w-3.5" />}
-              Export Excel
-            </Button>
-            <Button
-              variant="outline"
-              className="h-8 rounded-lg text-xs font-semibold px-3 border-blue-200 text-blue-700 hover:bg-blue-50"
-              onClick={() => { setImportResult(null); setImportFile(null); setImportOpen(true); }}
-            >
-              <Upload className="mr-1.5 h-3.5 w-3.5" /> Import Excel
-            </Button>
-            <Button onClick={() => { resetForm(); setIsOpen(true); }} className="h-8 rounded-lg shadow-sm bg-violet-600 hover:bg-violet-700 text-xs font-semibold px-3">
-              <Plus className="mr-1.5 h-3.5 w-3.5" /> Buat Nota
-            </Button>
+
+            {/* Row 2 Mobile: + Buat Nota (Utama) + Export & Import dalam 1 baris */}
+            <div className="flex items-center gap-2 w-full md:w-auto">
+              <Button
+                onClick={() => { resetForm(); setIsOpen(true); }}
+                className="order-1 md:order-3 flex-1 md:flex-none h-10 md:h-8 rounded-xl md:rounded-lg shadow-sm bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-xs font-bold px-3.5"
+              >
+                <Plus className="mr-1.5 h-3.5 w-3.5" /> Buat Nota
+              </Button>
+              <Button
+                variant="outline"
+                className="order-2 md:order-1 h-10 md:h-8 rounded-xl md:rounded-lg text-xs font-semibold px-3 bg-white border-emerald-200 text-emerald-700 hover:bg-emerald-50 shrink-0"
+                disabled={isExporting}
+                onClick={async () => {
+                  setIsExporting(true);
+                  try {
+                    const params = new URLSearchParams();
+                    if (dateFrom) params.set("startDate", dateFrom);
+                    if (dateTo) params.set("endDate", dateTo);
+                    const url = `/api/sales/export${params.toString() ? '?' + params.toString() : ''}`;
+                    const res = await fetch(url, { credentials: "include" });
+                    if (!res.ok) throw new Error("Export gagal");
+                    const blob = await res.blob();
+                    const a = document.createElement("a");
+                    a.href = URL.createObjectURL(blob);
+                    const cd = res.headers.get("Content-Disposition") || "";
+                    const match = cd.match(/filename="?([^"]+)"?/);
+                    a.download = match ? match[1] : "Penjualan.xlsx";
+                    a.click();
+                    URL.revokeObjectURL(a.href);
+                  } catch {
+                    alert("Gagal mengexport data penjualan");
+                  } finally {
+                    setIsExporting(false);
+                  }
+                }}
+              >
+                {isExporting
+                  ? <span className="h-3.5 w-3.5 md:mr-1.5 rounded-full border-2 border-emerald-600 border-t-transparent animate-spin inline-block" />
+                  : <Download className="h-3.5 w-3.5 md:mr-1.5" />}
+                <span className="hidden sm:inline ml-1 md:ml-0">Export Excel</span>
+                <span className="sm:hidden ml-1">Export</span>
+              </Button>
+              <Button
+                variant="outline"
+                className="order-3 md:order-2 h-10 md:h-8 rounded-xl md:rounded-lg text-xs font-semibold px-3 bg-white border-blue-200 text-blue-700 hover:bg-blue-50 shrink-0"
+                onClick={() => { setImportResult(null); setImportFile(null); setImportOpen(true); }}
+              >
+                <Upload className="h-3.5 w-3.5 md:mr-1.5" />
+                <span className="hidden sm:inline ml-1 md:ml-0">Import Excel</span>
+                <span className="sm:hidden ml-1">Import</span>
+              </Button>
+            </div>
           </div>
         </div>
 
-      {/* Rekap Summary (Ultra Compact Strip) */}
+      {/* Rekap Summary (Ultra Compact 2x2 Mobile / 6-col Desktop) */}
       {filtered && filtered.length > 0 && (
-        <div className="grid grid-cols-2 md:grid-cols-6 gap-2 pb-2">
-          <div className="bg-white border border-slate-100 rounded-lg px-3 py-1.5 flex items-center gap-2">
-            <div className="w-6 h-6 rounded-full bg-slate-50 flex items-center justify-center text-slate-600 shrink-0">
-              <ReceiptIcon className="w-3 h-3" />
+        <div className="grid grid-cols-2 md:grid-cols-6 gap-2 pb-1">
+          <div className="bg-white border border-slate-200/80 rounded-2xl md:rounded-lg px-3 py-2 md:py-1.5 flex items-center gap-2.5 shadow-2xs md:shadow-none">
+            <div className="w-7 h-7 md:w-6 md:h-6 rounded-xl md:rounded-full bg-slate-100 flex items-center justify-center text-slate-600 shrink-0">
+              <ReceiptIcon className="w-3.5 h-3.5 md:w-3 md:h-3" />
             </div>
-            <div className="flex flex-col justify-center">
-              <span className="text-[9px] font-semibold text-slate-400 uppercase tracking-wider">Transaksi</span>
-              <span className="text-xs font-black text-slate-900 leading-tight">{filtered.length} nota</span>
+            <div className="flex flex-col justify-center min-w-0">
+              <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Transaksi</span>
+              <span className="text-xs font-black text-slate-900 leading-tight truncate">{filtered.length} nota</span>
             </div>
           </div>
-          <div className="bg-violet-50 border border-violet-100 rounded-lg px-3 py-1.5 flex flex-col justify-center">
-            <span className="text-[9px] font-semibold text-violet-400 uppercase tracking-wider">Sub Total</span>
-            <span className="text-xs font-black text-violet-900 leading-tight">{formatRupiah(summaryData.subTotal)}</span>
+          <div className="bg-violet-50 border border-violet-100 rounded-2xl md:rounded-lg px-3 py-2 md:py-1.5 flex flex-col justify-center">
+            <span className="text-[9px] font-bold text-violet-500 uppercase tracking-wider">Sub Total</span>
+            <span className="text-xs font-black text-violet-900 leading-tight truncate">{formatRupiah(summaryData.subTotal)}</span>
           </div>
-          <div className="bg-emerald-50 border border-emerald-100 rounded-lg px-3 py-1.5 flex flex-col justify-center">
-            <span className="text-[9px] font-semibold text-emerald-500 uppercase tracking-wider">Di Bayar</span>
-            <span className="text-xs font-black text-emerald-900 leading-tight">{formatRupiah(summaryData.diBayar)}</span>
+          <div className="bg-emerald-50 border border-emerald-100 rounded-2xl md:rounded-lg px-3 py-2 md:py-1.5 flex flex-col justify-center">
+            <span className="text-[9px] font-bold text-emerald-600 uppercase tracking-wider">Di Bayar</span>
+            <span className="text-xs font-black text-emerald-900 leading-tight truncate">{formatRupiah(summaryData.diBayar)}</span>
           </div>
-          <div className="bg-rose-50 border border-rose-100 rounded-lg px-3 py-1.5 flex flex-col justify-center">
-            <span className="text-[9px] font-semibold text-rose-400 uppercase tracking-wider">Sisa Bayar</span>
-            <span className="text-xs font-black text-rose-700 leading-tight">{formatRupiah(summaryData.sisaBayar)}</span>
+          <div className="bg-rose-50 border border-rose-100 rounded-2xl md:rounded-lg px-3 py-2 md:py-1.5 flex flex-col justify-center">
+            <span className="text-[9px] font-bold text-rose-500 uppercase tracking-wider">Sisa Bayar</span>
+            <span className="text-xs font-black text-rose-700 leading-tight truncate">{formatRupiah(summaryData.sisaBayar)}</span>
           </div>
           {summaryData.totalRefund > 0 ? (
-            <div className="bg-amber-50 border border-amber-100 rounded-lg px-3 py-1.5 flex flex-col justify-center">
-              <span className="text-[9px] font-semibold text-amber-500 uppercase tracking-wider">Total Refund</span>
-              <span className="text-xs font-black text-amber-700 leading-tight">{formatRupiah(summaryData.totalRefund)}</span>
+            <div className="bg-amber-50 border border-amber-100 rounded-2xl md:rounded-lg px-3 py-2 md:py-1.5 flex flex-col justify-center">
+              <span className="text-[9px] font-bold text-amber-500 uppercase tracking-wider">Total Refund</span>
+              <span className="text-xs font-black text-amber-700 leading-tight truncate">{formatRupiah(summaryData.totalRefund)}</span>
             </div>
           ) : (
-            <div className="bg-slate-50 border border-slate-100 rounded-lg px-3 py-1.5 flex flex-col justify-center">
+            <div className="hidden md:flex bg-slate-50 border border-slate-100 rounded-lg px-3 py-1.5 flex-col justify-center">
               <span className="text-[9px] font-semibold text-slate-400 uppercase tracking-wider">Status</span>
               <span className="text-[10px] font-semibold text-slate-500 leading-tight mt-0.5">Semua data termuat</span>
             </div>
           )}
           {summaryData.kembalian > 0 && (
-            <div className="bg-blue-50 border border-blue-100 rounded-lg px-3 py-1.5 flex flex-col justify-center">
-              <span className="text-[9px] font-semibold text-blue-500 uppercase tracking-wider">Lebih Bayar</span>
-              <span className="text-xs font-black text-blue-700 leading-tight">{formatRupiah(summaryData.kembalian)}</span>
+            <div className="bg-blue-50 border border-blue-100 rounded-2xl md:rounded-lg px-3 py-2 md:py-1.5 flex flex-col justify-center">
+              <span className="text-[9px] font-bold text-blue-500 uppercase tracking-wider">Lebih Bayar</span>
+              <span className="text-xs font-black text-blue-700 leading-tight truncate">{formatRupiah(summaryData.kembalian)}</span>
             </div>
           )}
         </div>
       )}
       </div> {/* end static top strip */}
 
-      {/* ── Scrollable Table Container ── */}
+      {/* ── Scrollable List (Mobile Native Cards + Desktop Table) ── */}
       <div className="flex-1 overflow-auto min-h-0">
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden min-w-0">
+      <div className="md:bg-white md:rounded-2xl md:border md:border-slate-200 md:shadow-sm overflow-hidden min-w-0">
         {isLoading ? (
-          <div className="p-6 space-y-3">
-            {Array(5).fill(0).map((_, i) => <Skeleton key={i} className="h-10 w-full rounded-lg" />)}
+          <div className="p-4 md:p-6 space-y-3 bg-white rounded-2xl border border-slate-100">
+            {Array(5).fill(0).map((_, i) => <Skeleton key={i} className="h-16 md:h-10 w-full rounded-xl" />)}
           </div>
         ) : filtered?.length === 0 ? (
-          <div className="text-center py-16">
+          <div className="text-center py-16 bg-white rounded-2xl border border-slate-100">
             <ReceiptIcon className="mx-auto mb-4 h-12 w-12 text-slate-300" strokeWidth={1.5} />
             <h3 className="text-lg font-bold text-slate-700">Belum ada aktivitas</h3>
             <p className="text-sm text-slate-500 mt-1">Transaksi penjualan Anda akan muncul di sini.</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+            {/* Mobile Native iOS Transaction Cards */}
+            <div className="md:hidden space-y-2.5 pb-2">
+              {filtered?.slice((currentPage - 1) * 20, currentPage * 20).map((s) => {
+                const isLunas = s.status === 'lunas';
+                const isPartial = s.status === 'partial';
+                const isHeld = s.status === 'held' || s.status === 'draft';
+                const isCancelled = s.status === 'cancelled';
+                const customerName = (s as any).customerName || "Umum";
+                const total = Math.round(parseFloat(String(s.totalAmount || 0)));
+                const paid = Math.round(parseFloat(String(s.paidAmount || 0)));
+                const sisa = Math.round(total - paid);
+                const hasRetur = (s as any).hasReturns;
+
+                let badgeCls = "bg-slate-100 text-slate-600";
+                let badgeLabel = s.status || "-";
+                if (isLunas) { badgeCls = "bg-emerald-100 text-emerald-700"; badgeLabel = "Lunas"; }
+                else if (isPartial) { badgeCls = "bg-blue-100 text-blue-700"; badgeLabel = "Partial"; }
+                else if (s.status === 'held') { badgeCls = "bg-amber-100 text-amber-700"; badgeLabel = "Hold"; }
+                else if (s.status === 'draft') { badgeCls = "bg-slate-100 text-slate-600"; badgeLabel = "Draft"; }
+                else if (s.status === 'kredit' || s.status === 'tempo') { badgeCls = "bg-orange-100 text-orange-700"; badgeLabel = "Kredit"; }
+                else if (isCancelled) { badgeCls = "bg-red-100 text-red-600"; badgeLabel = "Batal"; }
+
+                return (
+                  <div
+                    key={s.id}
+                    className={`bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-[0_2px_10px_rgba(15,23,42,0.03)] space-y-2.5 ${isCancelled ? 'opacity-55' : ''}`}
+                  >
+                    {/* Header Kartu: Pelanggan + Badge Status */}
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-bold text-slate-900 text-sm leading-tight truncate">{customerName}</span>
+                          {hasRetur && (
+                            <span className="text-[9px] font-bold bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded-full uppercase">Retur</span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5 text-[11px] text-slate-400 mt-0.5">
+                          <span className="font-mono text-slate-600">{s.invoiceNumber}</span>
+                          <span>•</span>
+                          <span>{formatDate(s.createdAt)}</span>
+                          <span>•</span>
+                          <span className="capitalize">{s.paymentType}</span>
+                        </div>
+                      </div>
+                      <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider shrink-0 ${badgeCls}`}>
+                        {badgeLabel}
+                      </span>
+                    </div>
+
+                    {/* Nominal + Aksi */}
+                    <div className="flex items-end justify-between gap-2 pt-2 border-t border-slate-100">
+                      <div>
+                        <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Total Tagihan</p>
+                        <p className="text-base font-black text-slate-900 leading-tight">{formatRupiah(total)}</p>
+                        {!isLunas && !isCancelled && (
+                          <div className="flex items-center gap-2 mt-0.5 text-[11px]">
+                            {paid > 0 && <span className="text-emerald-600 font-semibold">DP {formatRupiah(paid)}</span>}
+                            {sisa > 0 && <span className="text-rose-600 font-bold">Sisa {formatRupiah(sisa)}</span>}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {isCancelled ? (
+                          <span className="text-[10px] text-red-400 font-semibold px-2 py-1 bg-red-50 rounded-lg">Dibatalkan</span>
+                        ) : (
+                          <>
+                            {!isHeld && (
+                              <button
+                                title="Cetak Nota"
+                                className="h-8 px-2.5 rounded-xl bg-emerald-50 active:scale-95 text-emerald-700 flex items-center gap-1 text-[11px] font-bold border border-emerald-200/70 transition-transform"
+                                onClick={() => { setPreviewData(null); setPreviewSaleId(s.id); setPreviewOpen(true); }}
+                              >
+                                <Printer className="w-3.5 h-3.5" />
+                                <span>Nota</span>
+                              </button>
+                            )}
+                            {s.status === 'draft' && (
+                              <button
+                                title="Bayar"
+                                className="w-8 h-8 rounded-xl bg-blue-50 active:scale-95 text-blue-700 flex items-center justify-center border border-blue-200/70"
+                                onClick={() => { setPayPaymentType("tunai"); setPayDialogSaleId(s.id); }}
+                              >
+                                <CreditCard className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            {(isPartial || s.status === 'held') && sisa > 0 && (
+                              <button
+                                title="Bayar Cicilan"
+                                className="w-8 h-8 rounded-xl bg-violet-50 active:scale-95 text-violet-700 flex items-center justify-center border border-violet-200/70"
+                                onClick={() => handleOpenCicilan(s.id)}
+                              >
+                                <DollarSign className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            <button
+                              title="Edit"
+                              className="w-8 h-8 rounded-xl bg-slate-100 active:scale-95 text-slate-600 flex items-center justify-center"
+                              onClick={() => handleEditClick(s.id)}
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              title="Hapus"
+                              className={`w-8 h-8 rounded-xl bg-rose-50 active:scale-95 text-rose-500 flex items-center justify-center ${cancelProcessing === s.id ? 'opacity-50 pointer-events-none' : ''}`}
+                              onClick={() => handleCancelClick(s.id)}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-sm border-collapse">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200">
@@ -1196,6 +1352,7 @@ export default function Penjualan() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
       </div> {/* end scrollable table container */}
@@ -1238,49 +1395,65 @@ export default function Penjualan() {
       )}
 
       <Drawer open={isOpen} onOpenChange={(open) => { if (!open) { setIsOpen(false); resetForm(); } }}>
-        <DrawerContent className="mx-auto w-full max-w-[95vw] xl:max-w-7xl px-4 sm:px-6 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] pt-2 flex flex-col" style={{ maxHeight: "calc(95dvh - env(safe-area-inset-top, 0px))" }}>
+        <DrawerContent
+          className="mx-auto w-full sm:max-w-[95vw] xl:max-w-7xl px-0 pb-0 pt-0 flex flex-col bg-white overflow-hidden"
+          style={{ maxHeight: "calc(100dvh - max(env(safe-area-inset-top, 0px), 44px))" }}
+        >
           <DrawerTitle className="sr-only">{editingSaleId ? `Edit Nota — ${invoiceNumber}` : "Buat Penjualan Baru"}</DrawerTitle>
           <DrawerDescription className="sr-only">Form for adding or editing a sale</DrawerDescription>
 
-          <DrawerHeader className="pb-3 px-0 shrink-0">
+          <DrawerHeader className="px-4 sm:px-6 pt-2 pb-3 border-b border-slate-100 bg-white shrink-0 text-left">
             <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 min-w-0">
                 <div className="w-9 h-9 rounded-xl bg-violet-100 flex items-center justify-center shrink-0">
-                  <ShoppingCart className="w-5 h-5 text-violet-600" strokeWidth={1.5} />
+                  <ShoppingCart className="w-5 h-5 text-violet-600" strokeWidth={1.75} />
                 </div>
-                <div>
-                  <h2 className="text-[15px] font-bold text-slate-800 leading-tight">
+                <div className="min-w-0">
+                  <h2 className="text-[15px] font-bold text-slate-900 leading-tight truncate">
                     {editingSaleId ? `Edit Nota — ${invoiceNumber}` : "Buat Penjualan Baru"}
                   </h2>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-slate-400 truncate">
                     {editingSaleId ? "Perbarui data transaksi penjualan" : "Catat transaksi penjualan baru"}
                   </p>
                 </div>
               </div>
-              {/* Invoice number badge */}
-              <div className="hidden sm:block text-right shrink-0">
-                {editingSaleId ? (
-                  <span className="font-mono text-xs font-bold text-violet-700 bg-violet-100 px-2.5 py-1 rounded-lg">{invoiceNumber}</span>
-                ) : (
-                  <span className="text-[10px] text-slate-400 italic">No. invoice ditetapkan saat bayar</span>
-                )}
+              <div className="flex items-center gap-2 shrink-0">
+                <div className="hidden sm:block text-right">
+                  {editingSaleId ? (
+                    <span className="font-mono text-xs font-bold text-violet-700 bg-violet-100 px-2.5 py-1 rounded-lg">{invoiceNumber}</span>
+                  ) : (
+                    <span className="text-[10px] text-slate-400 italic">No. invoice ditetapkan saat bayar</span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => { setIsOpen(false); resetForm(); }}
+                  className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 active:scale-90 flex items-center justify-center text-slate-500 transition-all"
+                  aria-label="Tutup"
+                >
+                  <XIcon className="w-4 h-4" />
+                </button>
               </div>
             </div>
           </DrawerHeader>
 
           <div id="drawer-portal-target" />
 
-          {/* ── Scrollable Body ── */}
-          <div className="overflow-y-auto flex-1 divide-y divide-slate-100">
+          {/* ── Scrollable Body (data-vaul-no-drag agar scroll iOS mulus tanpa bentrok swipe drawer) ── */}
+          <div
+            data-vaul-no-drag=""
+            className="overflow-y-auto overscroll-contain touch-pan-y flex-1 bg-slate-50/60 divide-y divide-slate-200/70"
+            style={{ WebkitOverflowScrolling: "touch" }}
+          >
 
             {/* Section: Info Transaksi */}
-            <div className="px-6 py-4 space-y-3">
+            <div className="px-4 sm:px-6 py-4 space-y-3 bg-white">
               <div className="flex items-center gap-2">
                 <span className="w-1.5 h-5 rounded-full bg-violet-500 inline-block"></span>
                 <h3 className="text-xs font-bold tracking-widest uppercase text-slate-500">Info Transaksi</h3>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div className="space-y-1.5">
+                <div className="space-y-1">
                   <label className="text-xs font-semibold text-slate-600">Pelanggan</label>
                   <Combobox
                     items={[
@@ -1291,9 +1464,10 @@ export default function Penjualan() {
                     onValueChange={setCustomerId}
                     placeholder="Pilih pelanggan (opsional)"
                     searchPlaceholder="Cari pelanggan..."
+                    className="h-11"
                   />
                 </div>
-                <div className="space-y-1.5">
+                <div className="space-y-1">
                   <label className="text-xs font-semibold text-slate-600">Metode Pembayaran</label>
                   <Combobox
                     items={paymentMethods.filter(m => m.isActive).length > 0
@@ -1307,26 +1481,27 @@ export default function Penjualan() {
                     value={paymentType}
                     onValueChange={setPaymentType}
                     placeholder="Pilih metode"
-                    searchPlaceholder="Cari..."
+                    searchPlaceholder="Cari metode..."
+                    className="h-11"
                   />
                 </div>
                 {paymentType === "kredit" && (
-                  <div className="space-y-1.5">
+                  <div className="space-y-1">
                     <label className="text-xs font-semibold text-slate-600">Jatuh Tempo</label>
                     <Input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)}
-                      className="h-10 bg-white border-slate-200 rounded-xl focus-visible:ring-violet-500" />
+                      className="h-11 text-base sm:text-sm bg-white border-slate-200 rounded-xl focus-visible:ring-violet-500" />
                   </div>
                 )}
-                <div className={`space-y-1.5 ${paymentType === "kredit" ? "" : "md:col-span-2"}`}>
+                <div className={`space-y-1 ${paymentType === "kredit" ? "" : "md:col-span-2"}`}>
                   <label className="text-xs font-semibold text-slate-600">Catatan</label>
                   <Input placeholder="Catatan opsional" value={notes} onChange={e => setNotes(e.target.value)}
-                    className="h-10 bg-white border-slate-200 rounded-xl focus-visible:ring-violet-500" />
+                    className="h-11 text-base sm:text-sm bg-white border-slate-200 rounded-xl focus-visible:ring-violet-500" />
                 </div>
               </div>
             </div>
 
             {/* Section: Item Barang */}
-            <div className="px-6 py-4 space-y-3">
+            <div className="px-4 sm:px-6 py-4 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <span className="w-1.5 h-5 rounded-full bg-emerald-500 inline-block"></span>
@@ -1336,19 +1511,19 @@ export default function Penjualan() {
                   )}
                 </div>
                 <Button type="button" size="sm" onClick={addItem}
-                  className="h-8 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white text-xs font-bold px-3 shadow-sm">
+                  className="h-9 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white text-xs font-bold px-3.5 shadow-sm active:scale-95 transition-transform">
                   <PlusCircle className="mr-1.5 h-3.5 w-3.5" /> Tambah Item
                 </Button>
               </div>
 
               {items.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-10 border-2 border-dashed border-slate-200 rounded-2xl bg-slate-50/60">
+                <div className="flex flex-col items-center justify-center py-10 border-2 border-dashed border-slate-200 rounded-2xl bg-white">
                   <ShoppingCart className="w-8 h-8 text-slate-300 mb-2" strokeWidth={1.5} />
-                  <p className="text-sm text-slate-400 font-medium">Belum ada item</p>
-                  <p className="text-xs text-slate-300 mt-0.5">Klik "Tambah Item" untuk memulai</p>
+                  <p className="text-sm text-slate-500 font-semibold">Belum ada item</p>
+                  <p className="text-xs text-slate-400 mt-0.5">Klik "Tambah Item" untuk memulai</p>
                 </div>
               ) : (
-                <div className="space-y-2">
+                <div className="space-y-3">
                   {items.map((item, index) => (
                     <SaleItemRow
                       key={`item-${index}`}
@@ -1368,26 +1543,27 @@ export default function Penjualan() {
 
             {/* Section: Summary Total */}
             {items.length > 0 && (
-              <div className="px-6 py-4">
-                <div className="bg-gradient-to-r from-slate-50 to-indigo-50/40 border border-slate-200 rounded-2xl p-4 space-y-3">
+              <div className="px-4 sm:px-6 py-4 bg-white">
+                <div className="bg-gradient-to-r from-slate-50 to-indigo-50/50 border border-slate-200 rounded-2xl p-4 space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-sm font-semibold text-slate-600">Total</span>
-                    <span className="text-2xl font-black text-slate-900 tabular-nums">{formatRupiah(totalAmount)}</span>
+                    <span className="text-sm font-semibold text-slate-600">Total Tagihan</span>
+                    <span className="text-xl sm:text-2xl font-black text-slate-900 tabular-nums">{formatRupiah(totalAmount)}</span>
                   </div>
-                  <div className="flex items-center justify-between pt-2 border-t border-slate-200">
+                  <div className="flex items-center justify-between gap-3 pt-2 border-t border-slate-200">
                     <span className="text-xs font-semibold text-indigo-600">DP / Uang Muka <span className="font-normal text-slate-400">(Opsional)</span></span>
                     <input
                       type="number"
+                      inputMode="numeric"
                       value={dpAmount}
                       onChange={e => setDpAmount(e.target.value)}
                       placeholder="0"
-                      className="w-40 text-right font-bold h-9 border border-indigo-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-400 px-3 text-indigo-700 placeholder:text-indigo-200 bg-white text-sm"
+                      className="w-36 sm:w-40 text-right font-bold h-10 border border-indigo-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-400 px-3 text-indigo-700 placeholder:text-indigo-200 bg-white text-base sm:text-sm"
                     />
                   </div>
                   {dpAmount && parseFloat(dpAmount) > 0 && (
                     <div className="flex items-center justify-between bg-rose-50 border border-rose-100 rounded-xl px-3 py-2">
                       <span className="text-xs font-bold text-rose-600">Sisa Pembayaran</span>
-                      <span className="font-black text-rose-600 text-lg tabular-nums">
+                      <span className="font-black text-rose-600 text-base sm:text-lg tabular-nums">
                         {formatRupiah(totalAmount - parseFloat(dpAmount))}
                       </span>
                     </div>
@@ -1397,33 +1573,44 @@ export default function Penjualan() {
             )}
           </div>
 
-          {/* ── Sticky Footer ── */}
-          <div className="shrink-0 bg-white border-t border-slate-100 px-6 py-3 flex items-center gap-2">
-            <Button type="button" variant="outline" size="icon"
-              className="h-11 w-11 rounded-xl border-slate-200 text-slate-500 hover:bg-slate-50 shrink-0"
-              onClick={handlePreview} title="Preview & Cetak Nota">
-              <Printer className="h-4 w-4" />
-            </Button>
-            <Button type="button" variant="ghost"
-              className="h-11 rounded-xl flex-1 border border-slate-200 text-slate-600 hover:bg-slate-50"
-              onClick={() => { setIsOpen(false); resetForm(); }}>
-              Batal
-            </Button>
-            {editingSaleId ? (
-              <Button
-                className="h-11 rounded-xl flex-[2] bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 text-white font-bold shadow-sm"
-                onClick={() => handleSubmit(false)}
-                disabled={createMutation.isPending || items.length === 0}>
-                ✓ Simpan Perubahan
-              </Button>
-            ) : (
-              <Button
-                className="h-11 rounded-xl flex-[2] bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white font-bold shadow-sm"
-                onClick={() => handleSubmit(false)}
-                disabled={createMutation.isPending || items.length === 0}>
-                💳 Simpan & Bayar
-              </Button>
+          {/* ── Sticky Footer (Clear of iOS Home Indicator) ── */}
+          <div
+            className="shrink-0 bg-white border-t border-slate-200/80 px-4 sm:px-6 pt-3 shadow-[0_-4px_20px_rgba(15,23,42,0.06)] space-y-2"
+            style={{ paddingBottom: "max(0.875rem, env(safe-area-inset-bottom, 0px))" }}
+          >
+            {items.length > 0 && (
+              <div className="flex sm:hidden items-center justify-between text-xs px-0.5">
+                <span className="text-slate-500 font-medium">Total ({items.length} item)</span>
+                <span className="font-black text-violet-700 text-sm tabular-nums">{formatRupiah(totalAmount)}</span>
+              </div>
             )}
+            <div className="flex items-center gap-2">
+              <Button type="button" variant="outline" size="icon"
+                className="h-11 w-11 rounded-xl border-slate-200 text-slate-500 hover:bg-slate-50 shrink-0"
+                onClick={handlePreview} title="Preview & Cetak Nota">
+                <Printer className="h-4 w-4" />
+              </Button>
+              <Button type="button" variant="ghost"
+                className="h-11 rounded-xl flex-1 border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold"
+                onClick={() => { setIsOpen(false); resetForm(); }}>
+                Batal
+              </Button>
+              {editingSaleId ? (
+                <Button
+                  className="h-11 rounded-xl flex-[2] bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 text-white font-bold shadow-sm"
+                  onClick={() => handleSubmit(false)}
+                  disabled={createMutation.isPending || items.length === 0}>
+                  ✓ Simpan Perubahan
+                </Button>
+              ) : (
+                <Button
+                  className="h-11 rounded-xl flex-[2] bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white font-bold shadow-sm"
+                  onClick={() => handleSubmit(false)}
+                  disabled={createMutation.isPending || items.length === 0}>
+                  💳 Simpan & Bayar
+                </Button>
+              )}
+            </div>
           </div>
 
         </DrawerContent>

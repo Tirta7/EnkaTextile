@@ -85,7 +85,7 @@ export default function Home() {
   const primaryMenuItems = allMenuItems.filter(item => item.name !== "Mutasi").slice(0, 7);
 
   return (
-    <div className="bg-slate-50 min-h-screen pb-14 -mt-[max(0.75rem,env(safe-area-inset-top))] md:-mt-4 lg:-mt-5 -mx-3 md:-mx-4 lg:-mx-5 overflow-x-hidden">
+    <div className="bg-slate-50 min-h-full pb-4 md:pb-14 mt-0 md:-mt-4 lg:-mt-5 -mx-3 md:-mx-4 lg:-mx-5 overflow-x-hidden">
       
       {/* ═════════════════════════════════════════════════════════════════
           TAMPILAN MOBILE (IOS DEVICE) — MENGGUNAKAN ios-mobile.css

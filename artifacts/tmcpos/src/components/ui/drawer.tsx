@@ -37,19 +37,35 @@ DrawerOverlay.displayName = DrawerPrimitive.Overlay.displayName
 const DrawerContent = React.forwardRef<
   React.ElementRef<typeof DrawerPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DrawerPrimitive.Content>
->(({ className, children, ...props }, ref) => (
+>(({ className, children, onPointerDownOutside, onInteractOutside, ...props }, ref) => (
   <DrawerPortal>
     <DrawerOverlay />
     <DrawerPrimitive.Content
       ref={ref}
       aria-describedby={undefined}
+      onPointerDownOutside={(e) => {
+        const target = e.target as HTMLElement | null
+        if (target?.closest?.("[data-combobox-sheet]")) {
+          e.preventDefault()
+          return
+        }
+        onPointerDownOutside?.(e)
+      }}
+      onInteractOutside={(e) => {
+        const target = e.target as HTMLElement | null
+        if (target?.closest?.("[data-combobox-sheet]")) {
+          e.preventDefault()
+          return
+        }
+        onInteractOutside?.(e)
+      }}
       className={cn(
-        "fixed inset-x-0 bottom-0 z-200 mt-24 flex h-auto flex-col rounded-t-[10px] border bg-background",
+        "fixed inset-x-0 bottom-0 z-200 mt-12 flex h-auto flex-col rounded-t-[24px] border-t border-slate-200/80 bg-background shadow-[0_-12px_40px_rgba(15,23,42,0.16)]",
         className
       )}
       {...props}
     >
-      <div className="mx-auto mt-4 h-2 w-[100px] rounded-full bg-muted" />
+      <div className="mx-auto mt-2.5 mb-1 h-1.5 w-12 shrink-0 rounded-full bg-slate-300/80" />
       {children}
     </DrawerPrimitive.Content>
   </DrawerPortal>
